@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Назгуль</title>
+<meta name="theme-color" content="#F5F0E8">
+<link rel="icon" href="/brand/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600&display=swap&subset=cyrillic" rel="stylesheet">
+<style>
+:root{
+  --paper:#F5F0E8; --paper-2:#EDE5D9; --ink:#1F1A16; --ink-2:#5E5248; --line:#D8CCBC;
+  --accent:#8E4A32; --accent-ink:#FFF8F0; --wa:#1F7A4D;
+  --serif:'Cormorant Garamond', Georgia, serif; --sans:'Manrope', system-ui, -apple-system, sans-serif;
+  --wrap:1120px; --pad:clamp(20px,5vw,40px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{overflow-x:clip}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.6 var(--sans)}
+img{display:block;max-width:100%}
+a{color:inherit}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 var(--pad)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* шапка */
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid transparent}
+.top.scrolled{border-bottom-color:var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.mark{font:600 24px/1 var(--serif);text-decoration:none;letter-spacing:.01em}
+.top-cta{font:600 14px/1 var(--sans);text-decoration:none;padding:11px 16px;border-radius:999px;background:var(--ink);color:var(--paper)}
+
+/* первый экран */
+.hero{padding:clamp(28px,6vw,72px) 0 clamp(40px,7vw,88px)}
+.hero .wrap{display:grid;gap:clamp(28px,5vw,64px);align-items:end}
+.hero.has-photo .wrap{grid-template-columns:minmax(0,1fr)}
+@media (min-width:860px){.hero.has-photo .wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center}}
+h1{font:500 clamp(64px,15vw,148px)/.9 var(--serif);letter-spacing:-.02em;overflow-wrap:break-word;min-width:0}
+.role{font:500 clamp(22px,3.4vw,32px)/1.25 var(--serif);margin-top:18px;color:var(--ink)}
+.city{color:var(--ink-2);margin-top:8px;font-size:15px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 24px;border-radius:999px;font:600 16px/1 var(--sans);text-decoration:none;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;transition:background-color .2s,color .2s,transform .15s}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{background:var(--ink);border-color:var(--ink)}
+.btn[disabled]{opacity:.55;cursor:wait}
+.hero-photo{border-radius:4px;overflow:hidden;background:var(--paper-2);aspect-ratio:4/5}
+.hero-photo img{width:100%;height:100%;object-fit:cover}
+
+/* разделы */
+section{padding:clamp(48px,8vw,104px) 0;border-top:1px solid var(--line)}
+h2{font:500 clamp(40px,7vw,72px)/1 var(--serif);letter-spacing:-.01em;margin-bottom:clamp(24px,4vw,44px)}
+.about{display:grid;gap:28px;align-items:center}
+@media (min-width:760px){.about.has-avatar{grid-template-columns:220px minmax(0,1fr);gap:48px}}
+.avatar{width:180px;aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--paper-2)}
+@media (min-width:760px){.avatar{width:220px}}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.about p{font:500 clamp(24px,3.6vw,36px)/1.3 var(--serif);max-width:28ch;white-space:pre-line}
+
+/* работы */
+.grid{columns:2;column-gap:10px}
+@media (min-width:860px){.grid{columns:3;column-gap:14px}}
+.grid button{display:block;width:100%;margin:0 0 10px;padding:0;border:0;background:var(--paper-2);border-radius:3px;overflow:hidden;cursor:zoom-in;break-inside:avoid}
+@media (min-width:860px){.grid button{margin-bottom:14px}}
+.grid img{width:100%;height:auto;transition:opacity .3s}
+.grid button:hover img{opacity:.88}
+
+/* услуги */
+.svc{list-style:none}
+.svc li{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:26px 0;border-top:1px solid var(--line)}
+.svc li:last-child{border-bottom:1px solid var(--line)}
+@media (min-width:760px){.svc li{grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:32px}}
+.svc h3{font:600 clamp(26px,3.4vw,34px)/1.15 var(--serif)}
+.svc p{color:var(--ink-2);margin-top:6px;max-width:52ch}
+.svc .price{font:600 17px/1.3 var(--sans);white-space:nowrap}
+.svc .pick{font:600 15px/1 var(--sans);color:var(--accent);background:none;border:0;padding:10px 0;cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:4px}
+.svc .pick:hover{color:var(--ink)}
+
+/* запись */
+.book{display:grid;gap:clamp(28px,5vw,64px)}
+@media (min-width:860px){.book{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}}
+.book .lead{font:500 clamp(22px,3vw,28px)/1.35 var(--serif);max-width:24ch}
+.book .note{color:var(--ink-2);margin-top:16px;max-width:36ch;font-size:15px}
+form{display:grid;gap:16px}
+.row2{display:grid;gap:16px}
+@media (min-width:560px){.row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+label{display:grid;gap:7px;font:500 14px/1.2 var(--sans);color:var(--ink-2)}
+input,select,textarea{font:400 17px/1.4 var(--sans);color:var(--ink);background:#FFFDF9;border:1px solid var(--line);border-radius:10px;padding:14px 14px;width:100%;min-height:52px;transition:border-color .2s}
+textarea{min-height:110px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.err{color:#A0281E;font-size:15px;min-height:1em}
+.btn.wa{background:var(--wa);border-color:var(--wa);color:#fff;width:100%}
+.btn.wa:hover{background:var(--ink);border-color:var(--ink)}
+.done{padding:28px;border:1px solid var(--line);border-radius:12px;background:#FFFDF9}
+.done h3{font:600 30px/1.1 var(--serif);margin-bottom:8px}
+
+footer{padding:40px 0 calc(40px + env(safe-area-inset-bottom));border-top:1px solid var(--line);color:var(--ink-2);font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+footer a{text-decoration:none}
+footer a:hover{color:var(--ink)}
+
+/* просмотр фото */
+dialog{border:0;padding:0;background:transparent;max-width:100vw;max-height:100vh;width:100%;height:100%}
+dialog::backdrop{background:rgba(20,16,13,.94)}
+.lb{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.lb img{max-width:94vw;max-height:88vh;object-fit:contain;border-radius:2px}
+.lb button{position:absolute;background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:999px;width:48px;height:48px;font:400 24px/1 var(--sans);cursor:pointer}
+.lb button:hover{background:rgba(255,255,255,.22)}
+.lb .x{top:max(16px,env(safe-area-inset-top));right:16px}
+.lb .prev{left:12px;top:50%;transform:translateY(-50%)}
+.lb .next{right:12px;top:50%;transform:translateY(-50%)}
+.lb .count{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:rgba(255,255,255,.7);font-size:14px}
+</style>
+</head>
+<body>
+<!--NAZ_DATA-->
+<header class="top" id="top"><div class="wrap"><a class="mark" href="#" id="mark">Назгуль</a><a class="top-cta" href="#book">Записаться</a></div></header>
+
+<main>
+  <div class="hero" id="hero"><div class="wrap">
+    <div>
+      <h1 id="name">Назгуль</h1>
+      <p class="role" id="role"></p>
+      <p class="city" id="city"></p>
+      <div class="actions">
+        <a class="btn primary" href="#book">Записаться</a>
+        <a class="btn" id="ig" href="#" target="_blank" rel="noopener">Instagram</a>
+      </div>
+    </div>
+    <div class="hero-photo" id="heroPhoto" hidden><img id="heroImg" alt="" fetchpriority="high"></div>
+  </div></div>
+
+  <section id="aboutSec"><div class="wrap">
+    <div class="about" id="about"><div class="avatar" id="avatar" hidden><img id="avatarImg" alt="" loading="lazy"></div><p id="aboutText"></p></div>
+  </div></section>
+
+  <section id="workSec" hidden><div class="wrap">
+    <h2>Работы</h2>
+    <div class="grid" id="grid"></div>
+  </div></section>
+
+  <section id="svcSec" hidden><div class="wrap">
+    <h2>Услуги</h2>
+    <ul class="svc" id="svc"></ul>
+  </div></section>
+
+  <section id="book"><div class="wrap book">
+    <div>
+      <h2>Запись</h2>
+      <p class="lead">Оставьте заявку, и я напишу вам в WhatsApp, чтобы обсудить детали.</p>
+      <p class="note">После отправки откроется WhatsApp с готовым сообщением.</p>
+    </div>
+    <div id="formBox">
+      <form id="form" novalidate>
+        <div class="row2">
+          <label>Имя<input name="name" autocomplete="name" required maxlength="80"></label>
+          <label>Телефон<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" required maxlength="30"></label>
+        </div>
+        <div class="row2">
+          <label>Услуга<select name="service" id="serviceSel"></select></label>
+          <label>Удобная дата<input name="date" type="date"></label>
+        </div>
+        <label>Комментарий<textarea name="comment" maxlength="600" placeholder="Что хотите снять, сколько человек, идеи"></textarea></label>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="err" id="err" role="alert"></p>
+        <button class="btn wa" type="submit" id="send">Отправить в WhatsApp</button>
+      </form>
+    </div>
+  </div></section>
+</main>
+
+<footer><div class="wrap">
+  <span id="fname">Назгуль</span>
+  <a id="fig" href="#" target="_blank" rel="noopener"></a>
+  <a id="fwa" href="#" target="_blank" rel="noopener">WhatsApp</a>
+  <a href="https://tutmenu.kz" target="_blank" rel="noopener">Сайт сделан на tutmenu.kz</a>
+</div></footer>
+
+<dialog id="lb"><div class="lb">
+  <img id="lbImg" alt="">
+  <button class="x" id="lbX" aria-label="Закрыть">✕</button>
+  <button class="prev" id="lbPrev" aria-label="Предыдущее">‹</button>
+  <button class="next" id="lbNext" aria-label="Следующее">›</button>
+  <div class="count" id="lbCount"></div>
+</div></dialog>
+
+<script>
+(function () {
+  var S = window.NAZ || {};
+  var $ = function (id) { return document.getElementById(id); };
+  var thumb = function (src) { return '/files/_t/640/' + src.replace(/^\/files\//, '') + '.webp'; };
+  var waBase = 'https://wa.me/' + (S.whatsapp || '');
+
+  $('name').textContent = S.name || 'Назгуль';
+  $('mark').textContent = S.name || 'Назгуль';
+  $('fname').textContent = S.name || '';
+  $('role').textContent = S.role || '';
+  $('city').textContent = S.city || '';
+  if (S.instagram) {
+    var ig = 'https://instagram.com/' + S.instagram;
+    $('ig').href = ig; $('fig').href = ig; $('fig').textContent = '@' + S.instagram;
+  } else { $('ig').hidden = true; $('fig').hidden = true; }
+  $('fwa').href = waBase;
+
+  if (S.hero) { $('heroImg').src = S.hero; $('heroImg').alt = S.name || ''; $('heroPhoto').hidden = false; $('hero').classList.add('has-photo'); }
+  if (S.about) $('aboutText').textContent = S.about; else $('aboutSec').hidden = true;
+  if (S.avatar) { $('avatarImg').src = S.avatar; $('avatar').hidden = false; $('about').classList.add('has-avatar'); }
+
+  // работы
+  var gal = S.gallery || [];
+  if (gal.length) {
+    $('workSec').hidden = false;
+    gal.forEach(function (g, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('aria-label', 'Открыть фото ' + (i + 1));
+      var im = document.createElement('img');
+      im.loading = i < 4 ? 'eager' : 'lazy'; im.decoding = 'async'; im.alt = g.alt || '';
+      im.src = thumb(g.src); im.onerror = function () { im.onerror = null; im.src = g.src; };
+      b.appendChild(im); b.onclick = function () { openLb(i); };
+      $('grid').appendChild(b);
+    });
+  }
+
+  // услуги
+  var svc = S.services || [], sel = $('serviceSel');
+  var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Выберите услугу'; sel.appendChild(o0);
+  if (svc.length) {
+    $('svcSec').hidden = false;
+    svc.forEach(function (x) {
+      var li = document.createElement('li');
+      var d = document.createElement('div');
+      var h = document.createElement('h3'); h.textContent = x.title; d.appendChild(h);
+      if (x.desc) { var p = document.createElement('p'); p.textContent = x.desc; d.appendChild(p); }
+      var pr = document.createElement('div'); pr.className = 'price'; pr.textContent = x.price || '';
+      var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'pick'; bt.textContent = 'Записаться';
+      bt.onclick = function () { sel.value = x.title; $('book').scrollIntoView(); setTimeout(function () { document.querySelector('[name=name]').focus({ preventScroll: true }); }, 400); };
+      li.appendChild(d); li.appendChild(pr); li.appendChild(bt); $('svc').appendChild(li);
+      var o = document.createElement('option'); o.value = x.title; o.textContent = x.title; sel.appendChild(o);
+    });
+  }
+  var oo = document.createElement('option'); oo.value = 'Другое'; oo.textContent = 'Другое'; sel.appendChild(oo);
+
+  // дата не раньше сегодня
+  var t = new Date(); t.setMinutes(t.getMinutes() - t.getTimezoneOffset());
+  document.querySelector('[name=date]').min = t.toISOString().slice(0, 10);
+
+  // шапка с линией после прокрутки
+  var top = $('top');
+  addEventListener('scroll', function () { top.classList.toggle('scrolled', scrollY > 8); }, { passive: true });
+
+  // заявка → сохраняем → WhatsApp
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, err = $('err'), btn = $('send');
+    var data = { name: f.name.value.trim(), phone: f.phone.value.trim(), service: f.service.value, date: f.date.value, comment: f.comment.value.trim(), website: f.website.value };
+    if (!data.name) { err.textContent = 'Напишите, как к вам обращаться'; f.name.focus(); return; }
+    if (data.phone.replace(/\D/g, '').length < 10) { err.textContent = 'Проверьте номер телефона'; f.phone.focus(); return; }
+    err.textContent = ''; btn.disabled = true; btn.textContent = 'Отправляем…';
+    var dateRu = data.date ? data.date.split('-').reverse().join('.') : '';
+    var msg = ['Здравствуйте! Хочу записаться.', 'Имя: ' + data.name, 'Телефон: ' + data.phone,
+      data.service && 'Услуга: ' + data.service, dateRu && 'Дата: ' + dateRu, data.comment && 'Комментарий: ' + data.comment].filter(Boolean).join('\n');
+    var wa = waBase + '?text=' + encodeURIComponent(msg);
+    fetch('/naz/api/lead', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({}, data, { date: dateRu })) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.j.message || 'Не получилось отправить');
+        $('formBox').innerHTML = '<div class="done"><h3>Заявка отправлена</h3><p>Если WhatsApp не открылся, <a href="' + wa + '">нажмите здесь</a>.</p></div>';
+        location.href = wa;
+      })
+      .catch(function (x) { err.textContent = (x && x.message) || 'Нет связи. Попробуйте ещё раз.'; btn.disabled = false; btn.textContent = 'Отправить в WhatsApp'; });
+  });
+
+  // просмотр фото
+  var lb = $('lb'), cur = 0;
+  function show() { $('lbImg').src = gal[cur].src; $('lbImg').alt = gal[cur].alt || ''; $('lbCount').textContent = (cur + 1) + ' / ' + gal.length; }
+  function openLb(i) { cur = i; show(); lb.showModal(); }
+  function step(d) { cur = (cur + d + gal.length) % gal.length; show(); }
+  $('lbX').onclick = function () { lb.close(); };
+  $('lbPrev').onclick = function () { step(-1); };
+  $('lbNext').onclick = function () { step(1); };
+  lb.addEventListener('click', function (e) { if (e.target === lb || e.target.classList.contains('lb')) lb.close(); });
+  lb.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+  var sx = 0;
+  lb.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, { passive: true });
+  lb.addEventListener('touchend', function (e) { var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); });
+})();
+</script>
+</body>
+</html>

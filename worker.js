@@ -1,3 +1,4 @@
+import { handleNaz } from './naz.js';
 /* =========================================================
    ОБЩИЕ ХЕЛПЕРЫ
    ========================================================= */
@@ -1838,7 +1839,7 @@ const CAB_COOKIE = 'tm_cab';
 const CAB_TTL_MS = 90 * 24 * 3600 * 1000;
 const CAB = new WeakMap();
 const RESERVED_SLUGS = new Set(['admin', 'api', 'cabinet', 'demo', 'files', 'media', 'ar', 'site', 'build', 'img', 'themes', 'welcomes',
-  'login', 'logout', 'www', 'menu', 'help', 'price', 'about', 'terms', 'privacy', 'tutmenu', 'tut-menu', 'kabinet', 'blog', 'support']);
+  'login', 'logout', 'www', 'menu', 'help', 'price', 'about', 'terms', 'privacy', 'tutmenu', 'tut-menu', 'kabinet', 'blog', 'support', 'naz']);
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
 // senior — старший менеджер: всё как у владельца, кроме назначения владельцев и действий с ними
 const ROLES = ['owner', 'senior', 'manager', 'stop'];
@@ -2335,6 +2336,17 @@ const handler = {
     if (url.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
+    }
+
+    // Мини-сайт Назгуль: tutmenu.kz/naz (+ админка /naz/admin) — только на продающем домене
+    if (/^\/naz(\/|$)/.test(p) && (SALES_HOSTS.has(url.hostname) || url.hostname.endsWith('.workers.dev') || env.DEV_SALES === '1')) {
+      try {
+        const r = await handleNaz(request, env, ctx, url, { json, cfg, setCfg, tgCreds, tgCall, tooMany, makeThumb });
+        if (r) return r;
+      } catch (err) {
+        console.error(err);
+        return json({ error: 'server_error', message: 'Ошибка сервера' }, { status: 500 });
+      }
     }
 
     try {

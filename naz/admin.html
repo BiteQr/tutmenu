@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Админка — сайт Назгуль</title>
+<meta name="theme-color" content="#F5F0E8">
+<link rel="icon" href="/brand/favicon-32.png">
+<style>
+:root{--paper:#F5F0E8;--card:#FFFDF9;--ink:#1F1A16;--ink-2:#6A5E54;--line:#DED3C5;--accent:#8E4A32;--ok:#1F7A4D;--bad:#A0281E;--sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{overflow-x:clip}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--sans);padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:820px;margin:0 auto;padding:0 16px}
+h1{font:700 22px/1.2 var(--sans)}
+h2{font:700 19px/1.2 var(--sans);margin:4px 0 14px}
+.muted{color:var(--ink-2);font-size:14px}
+button,.b{font:600 15px/1 var(--sans);min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:hover,.b:hover{border-color:var(--ink)}
+button.main{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+button.main:hover{background:var(--accent);border-color:var(--accent)}
+button.small{min-height:36px;padding:0 10px;font-size:14px}
+button.danger{color:var(--bad)}
+button[disabled]{opacity:.5;cursor:wait}
+input,textarea{font:400 16px/1.4 var(--sans);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+textarea{min-height:96px;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:var(--ink)}
+label{display:grid;gap:6px;font:600 14px/1.2 var(--sans);color:var(--ink-2);margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+
+/* вход */
+#login{min-height:100vh;display:grid;place-items:center;padding:24px}
+#login form{width:100%;max-width:360px}
+#login h1{margin-bottom:6px}
+#login .muted{margin-bottom:22px}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
+
+/* шапка и вкладки */
+.head{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line)}
+.head .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px;height:56px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;max-width:820px;margin:0 auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;border-radius:999px;min-height:38px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.badge{background:var(--accent);color:#fff;border-radius:999px;font-size:12px;padding:2px 7px;margin-left:2px}
+.pane{padding-top:18px}
+.pane[hidden]{display:none}
+
+/* заявки */
+.lead{display:grid;gap:6px}
+.lead.done{opacity:.55}
+.lead .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.lead strong{font-size:17px}
+.lead .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.wa{background:var(--ok)!important;border-color:var(--ok)!important;color:#fff!important}
+
+/* фото */
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.ph{position:relative;border-radius:10px;overflow:hidden;background:#E9E0D3;aspect-ratio:3/4}
+.ph img{width:100%;height:100%;object-fit:cover}
+.ph .bar{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:4px;padding:6px;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.ph .bar button{min-height:32px;padding:0 9px;background:rgba(255,255,255,.92);border:0;font-size:14px}
+.ph .tag{position:absolute;top:6px;left:6px;background:var(--accent);color:#fff;font-size:12px;border-radius:999px;padding:3px 8px}
+.slot{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:16px}
+.slot .ph{aspect-ratio:1}
+.slot .btns{display:flex;flex-wrap:wrap;gap:8px}
+.upl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.prog{font-size:14px;color:var(--ink-2)}
+
+/* услуги */
+.svc .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+
+/* сохранение */
+.save{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--ink);color:var(--paper);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:14px;transform:translateY(110%);transition:transform .25s}
+.save.on{transform:none}
+.save button{background:var(--paper);color:var(--ink);border:0}
+@media (prefers-reduced-motion:reduce){.save{transition:none}}
+.toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:10px;font-size:15px;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+.ok{color:var(--ok);font-weight:600}
+</style>
+</head>
+<body>
+
+<div id="login" hidden>
+  <form id="loginForm">
+    <h1>Вход в админку</h1>
+    <p class="muted">Сайт tutmenu.kz/naz</p>
+    <label>Пароль<input id="pw" type="password" autocomplete="current-password" required></label>
+    <button class="main" style="width:100%">Войти</button>
+    <p class="err" id="loginErr" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <div class="head">
+    <div class="wrap"><h1>Мой сайт</h1><a class="b" href="/naz" target="_blank" rel="noopener">Открыть сайт</a></div>
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-tab="leads" aria-selected="true">Заявки <span class="badge" id="newCount" hidden></span></button>
+      <button role="tab" data-tab="photos">Фото</button>
+      <button role="tab" data-tab="info">Тексты</button>
+      <button role="tab" data-tab="svc">Услуги</button>
+      <button role="tab" data-tab="settings">Настройки</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="pane" id="p-leads"><div id="leads"></div></div>
+
+    <div class="pane" id="p-photos" hidden>
+      <div class="card">
+        <h2>Главное фото и аватар</h2>
+        <div class="slot"><div class="ph" id="heroBox"></div><div><div style="font-weight:600;margin-bottom:8px">Главное фото (первый экран)</div><div class="btns"><button class="small" data-pick="hero">Загрузить</button><button class="small danger" data-clear="hero">Убрать</button></div></div></div>
+        <div class="slot"><div class="ph" id="avatarBox" style="border-radius:50%"></div><div><div style="font-weight:600;margin-bottom:8px">Аватар (блок «обо мне»)</div><div class="btns"><button class="small" data-pick="avatar">Загрузить</button><button class="small danger" data-clear="avatar">Убрать</button></div></div></div>
+      </div>
+      <div class="card">
+        <h2>Работы</h2>
+        <div class="upl"><button class="main" id="addPhotos">+ Добавить фото</button><span class="prog" id="prog"></span></div>
+        <p class="muted" style="margin-bottom:12px">Можно выбрать сразу несколько. Стрелками меняйте порядок, ★ делает фото главным.</p>
+        <div class="photos" id="photos"></div>
+      </div>
+    </div>
+
+    <div class="pane" id="p-info" hidden>
+      <div class="card">
+        <label>Имя<input data-f="name" maxlength="60"></label>
+        <label>Кто вы (под именем)<input data-f="role" maxlength="120"></label>
+        <label>Город<input data-f="city" maxlength="60"></label>
+        <label>Обо мне<textarea data-f="about" maxlength="1200"></textarea></label>
+        <label>Instagram (без @)<input data-f="instagram" maxlength="40"></label>
+        <label>WhatsApp для заявок<input data-f="whatsapp" inputmode="tel" maxlength="20"></label>
+      </div>
+    </div>
+
+    <div class="pane" id="p-svc" hidden>
+      <div id="svcList" class="svc"></div>
+      <button id="addSvc">+ Добавить услугу</button>
+    </div>
+
+    <div class="pane" id="p-settings" hidden>
+      <div class="card">
+        <h2>Уведомления в Telegram</h2>
+        <p id="tgStatus" class="muted" style="margin-bottom:12px"></p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button class="main" id="tgLink">Подключить Telegram</button>
+          <button id="tgCheck" hidden>Я нажала «Старт» — проверить</button>
+          <button id="tgTest">Проверить уведомление</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Сменить пароль</h2>
+        <label>Новый пароль<input id="newPw" type="password" autocomplete="new-password" minlength="8"></label>
+        <button id="setPw">Сохранить пароль</button>
+      </div>
+      <button id="logout" class="danger">Выйти</button>
+    </div>
+  </div>
+
+  <div class="save" id="saveBar"><span>Есть несохранённые изменения</span><button id="saveBtn">Сохранить</button></div>
+</div>
+
+<input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+<input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple hidden>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var S = null, LEADS = [], TG = {}, dirty = false;
+  var thumb = function (src) { return '/files/_t/640/' + src.replace(/^\/files\//, '') + '.webp'; };
+  function toast(t) { var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('on'); }, 2200); }
+  function api(path, opt) {
+    opt = opt || {};
+    if (opt.json !== undefined) { opt.body = JSON.stringify(opt.json); opt.headers = { 'content-type': 'application/json' }; delete opt.json; }
+    return fetch('/naz/api/' + path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401 && path !== 'login') { showLogin(); throw new Error(j.message || 'Войдите заново'); }
+        if (!r.ok) throw new Error(j.message || 'Ошибка ' + r.status);
+        return j;
+      });
+    });
+  }
+  function setDirty(v) { dirty = v; $('saveBar').classList.toggle('on', v); }
+  addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  function showLogin() { $('app').hidden = true; $('login').hidden = false; $('pw').focus(); }
+  $('loginForm').onsubmit = function (e) {
+    e.preventDefault(); $('loginErr').textContent = '';
+    api('login', { method: 'POST', json: { password: $('pw').value } }).then(load).catch(function (x) { $('loginErr').textContent = x.message; });
+  };
+
+  function load() {
+    return api('admin').then(function (d) {
+      S = d.site; LEADS = d.leads || []; TG = d.tg || {};
+      $('login').hidden = true; $('app').hidden = false;
+      renderAll(); setDirty(false);
+    });
+  }
+
+  // вкладки
+  $('tabs').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    [].forEach.call(this.children, function (x) { x.setAttribute('aria-selected', x === b); });
+    ['leads', 'photos', 'info', 'svc', 'settings'].forEach(function (t) { $('p-' + t).hidden = t !== b.dataset.tab; });
+    scrollTo(0, 0);
+  };
+
+  function renderAll() { renderLeads(); renderPhotos(); renderInfo(); renderSvc(); renderTg(); }
+
+  /* заявки */
+  function renderLeads() {
+    var box = $('leads'); box.innerHTML = '';
+    var n = LEADS.filter(function (l) { return l.status === 'new'; }).length;
+    $('newCount').hidden = !n; $('newCount').textContent = n;
+    if (!LEADS.length) { box.innerHTML = '<div class="card muted">Заявок пока нет. Они появятся здесь и придут вам в Telegram.</div>'; return; }
+    LEADS.forEach(function (l) {
+      var c = document.createElement('div'); c.className = 'card lead' + (l.status === 'done' ? ' done' : '');
+      var digits = String(l.phone || '').replace(/\D/g, '').replace(/^8(?=\d{10}$)/, '7');
+      var when = new Date(l.created_at).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+      var rows = [['Услуга', l.service], ['Дата', l.date], ['Комментарий', l.comment]].filter(function (r) { return r[1]; });
+      c.innerHTML = '<div class="top"><strong></strong><span class="muted"></span></div><div class="tel"></div>' +
+        rows.map(function () { return '<div class="r"></div>'; }).join('') + '<div class="acts"></div>';
+      c.querySelector('strong').textContent = l.name;
+      c.querySelector('.top .muted').textContent = when;
+      c.querySelector('.tel').textContent = '+' + digits;
+      var rs = c.querySelectorAll('.r');
+      rows.forEach(function (r, i) { rs[i].innerHTML = '<span class="muted"></span> '; rs[i].firstChild.textContent = r[0] + ':'; rs[i].appendChild(document.createTextNode(r[1])); });
+      var acts = c.querySelector('.acts');
+      var wa = document.createElement('a'); wa.className = 'b wa'; wa.href = 'https://wa.me/' + digits; wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = 'WhatsApp'; acts.appendChild(wa);
+      var call = document.createElement('a'); call.className = 'b'; call.href = 'tel:+' + digits; call.textContent = 'Позвонить'; acts.appendChild(call);
+      var done = document.createElement('button'); done.textContent = l.status === 'done' ? 'Вернуть в новые' : 'Готово';
+      done.onclick = function () { var st = l.status === 'done' ? 'new' : 'done'; api('admin/lead/' + l.id, { method: 'PUT', json: { status: st } }).then(function () { l.status = st; renderLeads(); }).catch(function (x) { toast(x.message); }); };
+      acts.appendChild(done);
+      var del = document.createElement('button'); del.className = 'danger'; del.textContent = 'Удалить';
+      del.onclick = function () { if (!confirm('Удалить заявку ' + l.name + '?')) return; api('admin/lead/' + l.id, { method: 'DELETE' }).then(function () { LEADS = LEADS.filter(function (x) { return x !== l; }); renderLeads(); }).catch(function (x) { toast(x.message); }); };
+      acts.appendChild(del);
+      box.appendChild(c);
+    });
+  }
+
+  /* фото */
+  function img(src) { var i = document.createElement('img'); i.src = thumb(src); i.onerror = function () { i.onerror = null; i.src = src; }; i.alt = ''; return i; }
+  function renderPhotos() {
+    ['hero', 'avatar'].forEach(function (k) { var b = $(k + 'Box'); b.innerHTML = ''; if (S[k]) b.appendChild(img(S[k])); });
+    var box = $('photos'); box.innerHTML = '';
+    if (!S.gallery.length) { box.innerHTML = '<p class="muted">Фото пока нет.</p>'; return; }
+    S.gallery.forEach(function (g, i) {
+      var d = document.createElement('div'); d.className = 'ph'; d.appendChild(img(g.src));
+      if (S.hero === g.src) { var t = document.createElement('span'); t.className = 'tag'; t.textContent = 'Главное'; d.appendChild(t); }
+      var bar = document.createElement('div'); bar.className = 'bar';
+      var mk = function (txt, label, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.setAttribute('aria-label', label); b.onclick = fn; bar.appendChild(b); };
+      mk('←', 'Раньше', function () { if (i > 0) { var a = S.gallery; a.splice(i - 1, 0, a.splice(i, 1)[0]); setDirty(true); renderPhotos(); } });
+      mk('★', 'Сделать главным', function () { S.hero = g.src; setDirty(true); renderPhotos(); toast('Это фото теперь на первом экране'); });
+      mk('✕', 'Удалить', function () { if (!confirm('Убрать фото с сайта?')) return; S.gallery.splice(i, 1); setDirty(true); renderPhotos(); });
+      mk('→', 'Позже', function () { if (i < S.gallery.length - 1) { var a = S.gallery; a.splice(i + 1, 0, a.splice(i, 1)[0]); setDirty(true); renderPhotos(); } });
+      d.appendChild(bar); box.appendChild(d);
+    });
+  }
+  // Сжимаем на телефоне до 2400 px — загрузка в разы быстрее, качество для сайта то же
+  function shrink(file) {
+    if (!window.createImageBitmap) return Promise.resolve(file);
+    return createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bm) {
+      var max = 2400, k = Math.min(1, max / Math.max(bm.width, bm.height));
+      if (k === 1 && file.size < 3e6) return file;
+      var c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+      c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+      return new Promise(function (res) { c.toBlob(function (b) { res(b ? new File([b], 'photo.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.86); });
+    }).catch(function () { return file; });
+  }
+  function upload(file) {
+    return shrink(file).then(function (f) {
+      var fd = new FormData(); fd.append('file', f);
+      return api('admin/upload', { method: 'POST', body: fd });
+    }).then(function (r) { return r.url; });
+  }
+  var pickKey = null;
+  document.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () { pickKey = b.dataset.pick; $('file').value = ''; $('file').click(); }; });
+  document.querySelectorAll('[data-clear]').forEach(function (b) { b.onclick = function () { S[b.dataset.clear] = ''; setDirty(true); renderPhotos(); }; });
+  $('file').onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    toast('Загружаем…');
+    upload(f).then(function (u) { S[pickKey] = u; setDirty(true); renderPhotos(); toast('Загружено, не забудьте сохранить'); }).catch(function (x) { toast(x.message); });
+  };
+  $('addPhotos').onclick = function () { $('files').value = ''; $('files').click(); };
+  $('files').onchange = function () {
+    var list = [].slice.call(this.files), done = 0, btn = $('addPhotos');
+    if (!list.length) return;
+    btn.disabled = true;
+    var next = function () {
+      if (!list.length) { btn.disabled = false; $('prog').textContent = 'Готово: ' + done + '. Нажмите «Сохранить».'; return; }
+      $('prog').textContent = 'Загружаем ' + (done + 1) + ' из ' + (done + list.length) + '…';
+      upload(list.shift()).then(function (u) { S.gallery.push({ src: u, alt: '' }); done++; setDirty(true); renderPhotos(); next(); })
+        .catch(function (x) { toast(x.message); next(); });
+    };
+    next();
+  };
+
+  /* тексты */
+  function renderInfo() {
+    document.querySelectorAll('[data-f]').forEach(function (el) {
+      el.value = S[el.dataset.f] || '';
+      el.oninput = function () { S[el.dataset.f] = el.value; setDirty(true); };
+    });
+  }
+
+  /* услуги */
+  function renderSvc() {
+    var box = $('svcList'); box.innerHTML = '';
+    S.services.forEach(function (x, i) {
+      var c = document.createElement('div'); c.className = 'card';
+      c.innerHTML = '<label>Название<input data-k="title" maxlength="80"></label><label>Описание<textarea data-k="desc" maxlength="300" style="min-height:70px"></textarea></label><label>Цена<input data-k="price" maxlength="60" placeholder="например, от 30 000 ₸"></label><div class="row"></div>';
+      c.querySelectorAll('[data-k]').forEach(function (el) { el.value = x[el.dataset.k] || ''; el.oninput = function () { x[el.dataset.k] = el.value; setDirty(true); }; });
+      var row = c.querySelector('.row');
+      var mk = function (t, cls, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'small ' + cls; b.textContent = t; b.onclick = fn; row.appendChild(b); };
+      mk('↑ Выше', '', function () { if (i > 0) { S.services.splice(i - 1, 0, S.services.splice(i, 1)[0]); setDirty(true); renderSvc(); } });
+      mk('↓ Ниже', '', function () { if (i < S.services.length - 1) { S.services.splice(i + 1, 0, S.services.splice(i, 1)[0]); setDirty(true); renderSvc(); } });
+      mk('Удалить', 'danger', function () { if (!confirm('Удалить услугу «' + (x.title || '') + '»?')) return; S.services.splice(i, 1); setDirty(true); renderSvc(); });
+      box.appendChild(c);
+    });
+  }
+  $('addSvc').onclick = function () { S.services.push({ title: '', desc: '', price: '' }); setDirty(true); renderSvc(); var ins = $('svcList').querySelectorAll('input[data-k=title]'); ins[ins.length - 1].focus(); };
+
+  /* сохранение */
+  $('saveBtn').onclick = function () {
+    var b = this; b.disabled = true; b.textContent = 'Сохраняем…';
+    S.services = S.services.filter(function (x) { return (x.title || '').trim(); });
+    api('admin/site', { method: 'PUT', json: S }).then(function (r) { S = r.site; renderAll(); setDirty(false); toast('Сохранено, сайт обновлён'); })
+      .catch(function (x) { toast(x.message); }).then(function () { b.disabled = false; b.textContent = 'Сохранить'; });
+  };
+
+  /* Telegram */
+  function renderTg() {
+    $('tgStatus').innerHTML = '';
+    if (TG.linked) { $('tgStatus').innerHTML = '<span class="ok">Подключено</span> '; $('tgStatus').appendChild(document.createTextNode(TG.chatName || '')); $('tgLink').textContent = 'Подключить другой Telegram'; }
+    else $('tgStatus').textContent = TG.botReady ? 'Не подключено. Нажмите кнопку, откроется бот ' + (TG.bot || '') + ', нажмите в нём «Старт».' : 'Бот tut.menu ещё не настроен.';
+  }
+  $('tgLink').onclick = function () {
+    var w = window.open('', '_blank');
+    api('admin/tg/link', { method: 'POST' }).then(function (r) { if (w) w.location = r.link; else location.href = r.link; $('tgCheck').hidden = false; })
+      .catch(function (x) { if (w) w.close(); toast(x.message); });
+  };
+  $('tgCheck').onclick = function () {
+    api('admin/tg/check', { method: 'POST' }).then(function (r) { TG.linked = true; TG.chatName = r.chatName; $('tgCheck').hidden = true; renderTg(); toast('Telegram подключён'); }).catch(function (x) { toast(x.message); });
+  };
+  $('tgTest').onclick = function () { api('admin/tg/test', { method: 'POST' }).then(function () { toast('Отправили проверку в Telegram'); }).catch(function (x) { toast(x.message); }); };
+  $('setPw').onclick = function () {
+    var v = $('newPw').value; if (v.length < 8) { toast('Минимум 8 символов'); return; }
+    api('admin/password', { method: 'POST', json: { password: v } }).then(function () { $('newPw').value = ''; toast('Пароль изменён'); }).catch(function (x) { toast(x.message); });
+  };
+  $('logout').onclick = function () { api('logout', { method: 'POST' }).then(showLogin); };
+
+  load().catch(function () { showLogin(); });
+})();
+</script>
+</body>
+</html>
