@@ -22,7 +22,7 @@ const DEFAULT_SITE = {
   heroVideo: '',
   avatar: '',
   instagram: 'naz.tut',
-  whatsapp: '77754129563',
+  whatsapp: '77754829563',
   gallery: [],
   services: [
     { title: 'Фотосессия', desc: 'Портрет, пара или заведение. Помогу с образом и локацией.', price: 'Цена по запросу' },
