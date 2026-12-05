@@ -9,7 +9,7 @@
 const PASS_SALT = 'naz-tutmenu-v1:';
 const PASS_HASH_DEFAULT = '3608738e8b38ea20731bf0de65d687f35544b39dbf32dd9f9f3d811c4dc1eed5';
 const SESSION_DAYS = 30;
-const MAX_SITE_BYTES = 120 * 1024;
+const MAX_SITE_BYTES = 600 * 1024;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
 
@@ -23,7 +23,8 @@ const DEFAULT_SITE = {
   avatar: '',
   instagram: 'naz.tut',
   whatsapp: '77754829563',
-  gallery: [],
+  albums: [],
+  reviews: [],
   services: [
     { title: 'Фотосессия', desc: 'Портрет, пара или заведение. Помогу с образом и локацией.', price: 'Цена по запросу' },
     { title: 'Ведение Instagram', desc: 'Съёмка, контент-план, сторис и Reels для вашего бизнеса.', price: 'Цена по запросу' },
@@ -42,6 +43,7 @@ function cookieOf(request, name) {
 }
 const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
 const isFileUrl = (u) => u === '' || /^\/files\/naz\/[a-z0-9-]{36}\.(jpg|jpeg|png|webp)$/.test(u);
+const isAudioUrl = (u) => u === '' || /^\/files\/naz\/[a-z0-9-]{36}\.(mp3|m4a|ogg|opus|wav|webm|aac)$/.test(u);
 const isVideoUrl = (u) => u === '' || /^\/files\/naz\/[a-z0-9-]{36}\.(mp4|webm|mov)$/.test(u);
 
 async function ensureTable(env) {
@@ -68,8 +70,22 @@ function cleanSite(b) {
     avatar: clip(b.avatar, 120),
     instagram: clip(b.instagram, 40).replace(/^@/, '').replace(/[^a-zA-Z0-9._]/g, ''),
     whatsapp: clip(b.whatsapp, 20).replace(/\D/g, ''),
-    gallery: (Array.isArray(b.gallery) ? b.gallery : []).slice(0, 80)
-      .map((g) => ({ src: clip(g && g.src, 120), alt: clip(g && g.alt, 120) })).filter((g) => g.src && isFileUrl(g.src)),
+    albums: (Array.isArray(b.albums) ? b.albums : []).slice(0, 40).map((a) => {
+      const photos = (Array.isArray(a && a.photos) ? a.photos : []).slice(0, 150)
+        .map((g) => ({ src: clip(g && g.src, 120) })).filter((g) => g.src && isFileUrl(g.src));
+      let cover = clip(a && a.cover, 120);
+      if (!photos.some((g) => g.src === cover)) cover = photos.length ? photos[0].src : '';
+      return { id: /^[a-z0-9]{6,12}$/.test(a && a.id) ? a.id : crypto.randomUUID().replace(/-/g, '').slice(0, 8),
+        title: clip(a && a.title, 80), desc: clip(a && a.desc, 600), cover, photos };
+    }).filter((a) => a.photos.length || a.title),
+    reviews: (Array.isArray(b.reviews) ? b.reviews : []).slice(0, 40).map((r) => ({
+      id: /^[a-z0-9]{6,12}$/.test(r && r.id) ? r.id : crypto.randomUUID().replace(/-/g, '').slice(0, 8),
+      name: clip(r && r.name, 60), text: clip(r && r.text, 600),
+      shot: isFileUrl(clip(r && r.shot, 120)) ? clip(r && r.shot, 120) : '',
+      audio: isAudioUrl(clip(r && r.audio, 120)) ? clip(r && r.audio, 120) : '',
+      dur: Math.max(0, Math.min(3600, Math.round(Number(r && r.dur) || 0))),
+      peaks: (Array.isArray(r && r.peaks) ? r.peaks : []).slice(0, 64).map((v) => Math.max(0, Math.min(1, Math.round((Number(v) || 0) * 100) / 100)))
+    })).filter((r) => r.shot || r.audio || r.text),
     services: (Array.isArray(b.services) ? b.services : []).slice(0, 20)
       .map((x) => ({ title: clip(x && x.title, 80), desc: clip(x && x.desc, 300), price: clip(x && x.price, 60) })).filter((x) => x.title)
   };
@@ -106,16 +122,19 @@ async function tgSend(h, env, text) {
 /* ---------- страницы ---------- */
 const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-async function servePage(request, env, h, url) {
+async function servePage(request, env, h, url, albumId) {
   const site = await loadSite(h, env);
+  const album = albumId ? (site.albums || []).find((a) => a.id === albumId) : null;
+  if (albumId && !album) return Response.redirect(url.origin + '/naz#works', 302);
   const asset = await env.ASSETS.fetch(new Request(new URL('/naz/index.html', url).toString()));
   let html = await asset.text();
   const data = JSON.stringify(site).replace(/</g, '\\u003c');
-  const title = `${site.name} — ${site.role}${site.city ? ', ' + site.city : ''}`;
-  const og = site.hero ? `<meta property="og:image" content="${url.origin}${escHtml(site.hero)}">` : '';
+  const title = album ? `${album.title || 'Альбом'} — ${site.name}` : `${site.name} — ${site.role}${site.city ? ', ' + site.city : ''}`;
+  const ogImg = album ? album.cover : site.hero;
+  const og = ogImg ? `<meta property="og:image" content="${url.origin}${escHtml(ogImg)}">` : '';
   html = html
-    .replace('<title>Назгуль</title>', `<title>${escHtml(title)}</title><meta property="og:title" content="${escHtml(title)}"><meta name="description" content="${escHtml(site.about.slice(0, 160))}">${og}`)
-    .replace('<!--NAZ_DATA-->', `<script>window.NAZ=${data}</script>`);
+    .replace('<title>Назгуль</title>', `<title>${escHtml(title)}</title><meta property="og:title" content="${escHtml(title)}"><meta name="description" content="${escHtml(((album && album.desc) || site.about).slice(0, 160))}">${og}`)
+    .replace('<!--NAZ_DATA-->', `<script>window.NAZ=${data};window.NAZ_ALBUM=${JSON.stringify(album ? album.id : '')}</script>`);
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
 }
 
@@ -138,6 +157,8 @@ export async function handleNaz(request, env, ctx, url, h) {
     if (p === '/naz/') return Response.redirect(url.origin + '/naz' + url.search, 301);
     return await servePage(request, env, h, url);
   }
+  { const am = p.match(/^\/naz\/album\/([a-z0-9]{6,12})\/?$/);
+    if (am && (method === 'GET' || method === 'HEAD')) return await servePage(request, env, h, url, am[1]); }
   if ((p === '/naz/admin' || p === '/naz/admin/') && (method === 'GET' || method === 'HEAD')) return await serveAdminPage(env, url);
 
   if (p === '/naz/api/site' && method === 'GET') return json(await loadSite(h, env));
@@ -204,13 +225,20 @@ export async function handleNaz(request, env, ctx, url, h) {
     const form = await request.formData();
     const file = form.get('file');
     if (!file || typeof file === 'string') return json({ error: 'no_file' }, { status: 400 });
-    const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' }[file.type];
-    if (!ext) return json({ error: 'bad_type', message: 'Можно загружать фото (JPG, PNG, WebP) или видео (MP4, MOV)' }, { status: 415 });
-    const isVideo = /^video\//.test(file.type);
-    if (file.size > (isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) return json({ error: 'too_large', message: isVideo ? 'Видео больше 80 МБ, сократите или сожмите его' : 'Фото больше 15 МБ' }, { status: 413 });
+    const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
+      'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/opus': 'opus', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/webm': 'webm' };
+    // Голосовые из WhatsApp часто приходят без типа — узнаём по расширению
+    const byExt = { opus: 'audio/ogg', ogg: 'audio/ogg', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', aac: 'audio/aac' };
+    const nameExt = String(file.name || '').split('.').pop().toLowerCase();
+    const type = TYPES[file.type] ? file.type : (byExt[nameExt] || '');
+    const ext = (type === 'audio/ogg' && nameExt === 'opus') ? 'opus' : TYPES[type];
+    if (!ext) return json({ error: 'bad_type', message: 'Можно загружать фото, видео (MP4) или аудио (голосовые, MP3, M4A, OGG)' }, { status: 415 });
+    const isVideo = /^video\//.test(type), isAudio = /^audio\//.test(type);
+    const limit = isVideo ? MAX_VIDEO_BYTES : isAudio ? 25 * 1024 * 1024 : MAX_IMAGE_BYTES;
+    if (file.size > limit) return json({ error: 'too_large', message: isVideo ? 'Видео больше 80 МБ, сократите или сожмите его' : isAudio ? 'Аудио больше 25 МБ' : 'Фото больше 15 МБ' }, { status: 413 });
     const key = `naz/${crypto.randomUUID()}.${ext}`;
-    await env.BUCKET.put(key, file.stream(), { httpMetadata: { contentType: file.type, cacheControl: 'public, max-age=31536000, immutable' } });
-    if (!isVideo) { try { await h.makeThumb(env, key); } catch { /* копию сделает /files/_t позже */ } }
+    await env.BUCKET.put(key, file.stream(), { httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } });
+    if (!isVideo && !isAudio) { try { await h.makeThumb(env, key); } catch { /* копию сделает /files/_t позже */ } }
     return json({ ok: true, url: `/files/${key}` });
   }
   { const m = p.match(/^\/naz\/api\/admin\/lead\/(\d{1,9})$/);

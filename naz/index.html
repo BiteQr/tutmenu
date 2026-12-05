@@ -138,6 +138,51 @@ dialog::backdrop{background:rgba(8,7,6,.96)}
   .js .pola,.js .pola.in{opacity:1;transform:rotate(var(--r));transition:none}
   .js .pola .shot img{filter:none;transition:none}
 }
+
+.pola{text-decoration:none;color:inherit}
+.pola .cap{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pola .cap b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pola .cnt{font:500 12px/1 var(--sans);color:#8C8074;flex:none}
+
+/* страница альбома */
+.album .hero,.album #aboutSec,.album #works,.album #svcSec,.album #revSec{display:none!important}
+#albumSec{padding-top:clamp(110px,16vw,170px)}
+.back{display:inline-flex;align-items:center;gap:10px;font:600 15px/1 var(--sans);color:var(--ink-2);text-decoration:none;margin-bottom:28px}
+.back:hover{color:var(--ink)}
+.adesc{color:var(--ink-2);font:400 clamp(20px,2.4vw,26px)/1.4 var(--serif);max-width:46ch;margin-top:18px;white-space:pre-line}
+.acount{color:var(--ink-2);font-size:15px;margin-top:10px}
+.agrid{columns:2;column-gap:10px;margin-top:clamp(32px,5vw,56px)}
+@media (min-width:860px){.agrid{columns:3;column-gap:14px}}
+.agrid button{display:block;width:100%;margin:0 0 10px;padding:0;border:0;background:var(--bg-2);overflow:hidden;cursor:zoom-in;break-inside:avoid;border-radius:2px}
+@media (min-width:860px){.agrid button{margin-bottom:14px}}
+.agrid img{width:100%;height:auto;transition:transform .6s var(--ease)}
+.agrid button:hover img{transform:scale(1.03)}
+.js .agrid button img{opacity:0;filter:brightness(1.8) saturate(0);transition:opacity .7s var(--ease),filter 1.6s ease .2s,transform .6s var(--ease)}
+.js .agrid button.in img{opacity:1;filter:none}
+.amore{display:flex;flex-wrap:wrap;gap:12px;margin-top:clamp(36px,6vw,64px)}
+@media (prefers-reduced-motion:reduce){.js .agrid button img{opacity:1;filter:none;transition:none}}
+
+/* отзывы */
+.revs{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px var(--pad) 20px;margin:0 calc(var(--pad) * -1);scrollbar-width:none}
+.revs::-webkit-scrollbar{display:none}
+.rev{flex:0 0 min(84%,360px);scroll-snap-align:center;background:var(--bg-2);border:1px solid var(--line);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:14px;align-self:flex-start}
+@media (min-width:900px){.revs{display:block;columns:3;column-gap:20px;overflow:visible;padding:0;margin:0}.rev{break-inside:avoid;margin-bottom:20px;width:100%}}
+.rev .who{display:flex;align-items:center;gap:12px}
+.rev .ava{width:42px;height:42px;border-radius:50%;background:var(--accent);color:var(--bg);display:grid;place-items:center;font:italic 500 22px/1 var(--serif);flex:none}
+.rev .nm{font:600 15px/1.2 var(--sans)}
+.rev .src{font-size:13px;color:var(--ink-2)}
+.rev .shotbtn{display:block;padding:0;border:0;background:#000;border-radius:14px;overflow:hidden;cursor:zoom-in}
+.rev .shotbtn img{width:100%;height:auto;max-height:460px;object-fit:cover;object-position:top}
+.rev q{font:italic 400 21px/1.35 var(--serif);quotes:"«" "»"}
+.voice{display:flex;align-items:center;gap:12px;background:#221D19;border-radius:16px 16px 16px 4px;padding:10px 14px 10px 10px}
+.voice .play{width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;cursor:pointer;flex:none;transition:background-color .2s,transform .15s}
+.voice .play:hover{background:var(--accent)}
+.voice .play:active{transform:scale(.94)}
+.voice .play svg{width:16px;height:16px}
+.voice .wave{flex:1;display:flex;align-items:center;gap:2px;height:34px;min-width:0;cursor:pointer}
+.voice .wave i{flex:1;min-width:2px;border-radius:2px;background:#5A5048;transition:background-color .15s}
+.voice .wave i.on{background:var(--ink)}
+.voice .t{font:500 13px/1 var(--sans);color:var(--ink-2);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -146,6 +191,15 @@ dialog::backdrop{background:rgba(8,7,6,.96)}
 <header class="top" id="top"><div class="wrap"><a class="mark" href="#" id="mark">Назгуль</a><a class="top-cta" href="#book">Записаться</a></div></header>
 
 <main>
+  <section id="albumSec" hidden><div class="wrap">
+    <a class="back" href="/naz#works">← Все работы</a>
+    <h2 id="aTitle"></h2>
+    <p class="adesc" id="aDesc"></p>
+    <p class="acount" id="aCount"></p>
+    <div class="agrid" id="agrid"></div>
+    <div class="amore"><a class="btn primary" href="#book">Хочу так же</a><a class="btn" href="/naz#works">Другие работы</a></div>
+  </div></section>
+
   <div class="hero empty" id="hero">
     <div class="wrap hero-in">
       <h1 id="name">Назгуль</h1>
@@ -166,6 +220,11 @@ dialog::backdrop{background:rgba(8,7,6,.96)}
   <section id="works" hidden><div class="wrap">
     <div class="head"><h2>Работы</h2><a class="btn" id="igTop" href="#" target="_blank" rel="noopener">Ещё в Instagram</a></div>
     <div class="board" id="board"></div>
+  </div></section>
+
+  <section id="revSec" hidden><div class="wrap">
+    <div class="head"><h2>Отзывы</h2></div>
+    <div class="revs" id="revs"></div>
   </div></section>
 
   <section id="svcSec" hidden><div class="wrap">
@@ -234,7 +293,8 @@ dialog::backdrop{background:rgba(8,7,6,.96)}
 
   // первый экран: видео, если есть; иначе главное фото
   var hero = $('hero');
-  if (S.heroVideo && !calm) {
+  if (window.NAZ_ALBUM) { /* на странице альбома видео не грузим */ }
+  else if (S.heroVideo && !calm) {
     var v = document.createElement('video');
     v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
     v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.setAttribute('aria-hidden', 'true');
@@ -250,31 +310,117 @@ dialog::backdrop{background:rgba(8,7,6,.96)}
   if (S.about) $('aboutText').textContent = S.about; else $('aboutSec').hidden = true;
   if (S.avatar) { $('avatarImg').src = S.avatar; $('avatar').hidden = false; $('about').classList.add('has-avatar'); }
 
-  // работы — полароиды: ложатся на стол и проявляются
-  var gal = S.gallery || [];
-  if (!gal.length) { $('toWorks').hidden = true; $('scrollCue').hidden = true; }
-  if (gal.length) {
+  var plural = function (n) { return n + ' фото'; };
+  var albums = (S.albums || []).filter(function (a) { return a.photos && a.photos.length; });
+  var ALB = window.NAZ_ALBUM ? albums.filter(function (a) { return a.id === window.NAZ_ALBUM; })[0] : null;
+  var gal = [];
+  var io = ('IntersectionObserver' in window) ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: .12 }) : null;
+  var reveal = function (el) { if (io && !calm) io.observe(el); else el.classList.add('in'); };
+
+  if (ALB) {
+    // страница одного альбома: все фото места/проекта
+    document.documentElement.classList.add('album');
+    $('albumSec').hidden = false;
+    $('aTitle').textContent = ALB.title || 'Альбом';
+    $('aDesc').textContent = ALB.desc || ''; if (!ALB.desc) $('aDesc').hidden = true;
+    $('aCount').textContent = plural(ALB.photos.length);
+    $('top').classList.add('scrolled');
+    gal = ALB.photos;
+    gal.forEach(function (g, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Открыть фото ' + (i + 1));
+      var im = document.createElement('img'); im.loading = i < 6 ? 'eager' : 'lazy'; im.decoding = 'async'; im.alt = ALB.title || '';
+      im.src = thumb(g.src); im.onerror = function () { im.onerror = null; im.src = g.src; };
+      b.appendChild(im); b.onclick = function () { openLb(i); };
+      $('agrid').appendChild(b); reveal(b);
+    });
+  }
+
+  // работы — полароиды-альбомы: ложатся на стол и проявляются, по нажатию — страница альбома
+  if (!albums.length) { $('toWorks').hidden = true; $('scrollCue').hidden = true; }
+  if (albums.length && !ALB) {
     $('works').hidden = false;
     var tilts = [-3.2, 2.4, -1.4, 3.6, -2.6, 1.2, -3.8, 2.8, -0.8, 1.9];
-    var io = ('IntersectionObserver' in window) ? new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: .15 }) : null;
-    gal.forEach(function (g, i) {
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'pola'; b.setAttribute('aria-label', 'Открыть фото ' + (i + 1));
+    albums.forEach(function (a, i) {
+      var b = document.createElement('a');
+      b.className = 'pola'; b.href = '/naz/album/' + a.id;
       b.style.setProperty('--r', tilts[i % tilts.length] + 'deg');
       b.style.setProperty('--y', (i % 2 ? 26 : 0) + 'px');
       b.style.transitionDelay = ((i % 4) * 90) + 'ms';
       var sh = document.createElement('span'); sh.className = 'shot';
-      var im = document.createElement('img');
-      im.loading = i < 4 ? 'eager' : 'lazy'; im.decoding = 'async'; im.alt = g.alt || '';
-      im.src = thumb(g.src); im.onerror = function () { im.onerror = null; im.src = g.src; };
+      var im = document.createElement('img'); var src = a.cover || a.photos[0].src;
+      im.loading = i < 4 ? 'eager' : 'lazy'; im.decoding = 'async'; im.alt = a.title || '';
+      im.src = thumb(src); im.onerror = function () { im.onerror = null; im.src = src; };
       sh.appendChild(im); b.appendChild(sh);
-      var cap = document.createElement('span'); cap.className = 'cap'; cap.textContent = g.alt || ''; b.appendChild(cap);
-      b.onclick = function () { openLb(i); };
+      var cap = document.createElement('span'); cap.className = 'cap';
+      var tt = document.createElement('b'); tt.textContent = a.title || ''; cap.appendChild(tt);
+      var cn = document.createElement('span'); cn.className = 'cnt'; cn.textContent = plural(a.photos.length); cap.appendChild(cn);
+      b.appendChild(cap);
       b.addEventListener('transitionend', function () { b.style.transitionDelay = ''; }, { once: true });
-      $('board').appendChild(b);
-      if (io && !calm) io.observe(b); else b.classList.add('in');
+      $('board').appendChild(b); reveal(b);
+    });
+  }
+
+  // отзывы: скрины и голосовые как в мессенджере
+  var revs = S.reviews || [];
+  if (revs.length && !ALB) {
+    $('revSec').hidden = false;
+    var playing = null;
+    var ico = { play: '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z" fill="currentColor"/></svg>', pause: '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" fill="currentColor"/></svg>' };
+    var fmt = function (x) { x = Math.max(0, Math.round(x || 0)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+    var shots = revs.filter(function (r) { return r.shot; }).map(function (r) { return { src: r.shot, alt: 'Отзыв ' + (r.name || '') }; });
+    revs.forEach(function (r) {
+      var c = document.createElement('article'); c.className = 'rev';
+      var who = document.createElement('div'); who.className = 'who';
+      var av = document.createElement('div'); av.className = 'ava'; av.textContent = (r.name || '•').trim().charAt(0).toUpperCase();
+      var nb = document.createElement('div'); var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = r.name || 'Клиент';
+      var sr = document.createElement('div'); sr.className = 'src'; sr.textContent = r.audio ? 'голосовое в WhatsApp' : 'отзыв в WhatsApp';
+      nb.appendChild(nm); nb.appendChild(sr); who.appendChild(av); who.appendChild(nb); c.appendChild(who);
+      if (r.shot) {
+        var sb = document.createElement('button'); sb.type = 'button'; sb.className = 'shotbtn'; sb.setAttribute('aria-label', 'Открыть скрин отзыва');
+        var si = document.createElement('img'); si.src = thumb(r.shot); si.loading = 'lazy'; si.alt = 'Скрин отзыва ' + (r.name || '');
+        si.onerror = function () { si.onerror = null; si.src = r.shot; };
+        sb.appendChild(si); sb.onclick = function () { openLb(shots.map(function (x) { return x.src; }).indexOf(r.shot), shots); };
+        c.appendChild(sb);
+      }
+      if (r.audio) {
+        var v = document.createElement('div'); v.className = 'voice';
+        var pb = document.createElement('button'); pb.type = 'button'; pb.className = 'play'; pb.innerHTML = ico.play; pb.setAttribute('aria-label', 'Слушать голосовое ' + (r.name || ''));
+        var wv = document.createElement('div'); wv.className = 'wave';
+        var pk = (r.peaks && r.peaks.length) ? r.peaks : Array.apply(null, Array(40)).map(function (_, i) { return .25 + .6 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .43)); });
+        var bars = pk.map(function (h) { var b = document.createElement('i'); b.style.height = Math.max(12, Math.round(h * 100)) + '%'; wv.appendChild(b); return b; });
+        var tm = document.createElement('span'); tm.className = 't'; tm.textContent = fmt(r.dur);
+        v.appendChild(pb); v.appendChild(wv); v.appendChild(tm); c.appendChild(v);
+        var au = null, raf = 0;
+        var paint = function () {
+          var d = au.duration || r.dur || 1, p = au.currentTime / d, n = Math.floor(p * bars.length);
+          bars.forEach(function (b, i) { b.classList.toggle('on', i < n); });
+          tm.textContent = fmt(au.paused && !au.currentTime ? d : au.currentTime);
+          if (!au.paused) raf = requestAnimationFrame(paint);
+        };
+        var ensure = function () {
+          if (au) return au;
+          au = new Audio(r.audio); au.preload = 'metadata';
+          au.onplay = function () { pb.innerHTML = ico.pause; pb.setAttribute('aria-label', 'Пауза'); cancelAnimationFrame(raf); paint(); };
+          au.onpause = function () { pb.innerHTML = ico.play; pb.setAttribute('aria-label', 'Слушать'); cancelAnimationFrame(raf); paint(); };
+          au.onended = function () { au.currentTime = 0; bars.forEach(function (b) { b.classList.remove('on'); }); tm.textContent = fmt(au.duration || r.dur); };
+          au.onloadedmetadata = function () { if (!r.dur && isFinite(au.duration)) tm.textContent = fmt(au.duration); };
+          return au;
+        };
+        pb.onclick = function () {
+          var a = ensure();
+          if (a.paused) { if (playing && playing !== a) playing.pause(); playing = a; a.play().catch(function () {}); } else a.pause();
+        };
+        wv.onclick = function (e) {
+          var a = ensure(), rc = wv.getBoundingClientRect(), p = (e.clientX - rc.left) / rc.width;
+          var go = function () { a.currentTime = p * (a.duration || r.dur || 0); paint(); };
+          if (isFinite(a.duration) && a.duration) go(); else a.addEventListener('loadedmetadata', go, { once: true });
+          if (a.paused) pb.onclick();
+        };
+      }
+      if (r.text) { var q = document.createElement('q'); q.textContent = r.text; c.appendChild(q); }
+      $('revs').appendChild(c);
     });
   }
 
@@ -330,7 +476,7 @@ dialog::backdrop{background:rgba(8,7,6,.96)}
   // просмотр фото
   var lb = $('lb'), cur = 0;
   function show() { $('lbImg').src = gal[cur].src; $('lbImg').alt = gal[cur].alt || ''; $('lbCount').textContent = (cur + 1) + ' / ' + gal.length; }
-  function openLb(i) { cur = i; show(); lb.showModal(); }
+  function openLb(i, list) { if (list) gal = list; else if (ALB) gal = ALB.photos; cur = Math.max(0, i); show(); lb.showModal(); }
   function step(d) { cur = (cur + d + gal.length) % gal.length; show(); }
   $('lbX').onclick = function () { lb.close(); };
   $('lbPrev').onclick = function () { step(-1); };
