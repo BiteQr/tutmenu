@@ -11,6 +11,7 @@ const PASS_HASH_DEFAULT = '3608738e8b38ea20731bf0de65d687f35544b39dbf32dd9f9f3d8
 const SESSION_DAYS = 30;
 const MAX_SITE_BYTES = 120 * 1024;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
 
 const DEFAULT_SITE = {
   name: 'Назгуль',
@@ -18,6 +19,7 @@ const DEFAULT_SITE = {
   city: 'Уральск',
   about: 'Снимаю людей и заведения, веду Instagram и помогаю бизнесу выглядеть так, чтобы к нему хотелось прийти.',
   hero: '',
+  heroVideo: '',
   avatar: '',
   instagram: 'naz.tut',
   whatsapp: '77754129563',
@@ -40,6 +42,7 @@ function cookieOf(request, name) {
 }
 const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
 const isFileUrl = (u) => u === '' || /^\/files\/naz\/[a-z0-9-]{36}\.(jpg|jpeg|png|webp)$/.test(u);
+const isVideoUrl = (u) => u === '' || /^\/files\/naz\/[a-z0-9-]{36}\.(mp4|webm|mov)$/.test(u);
 
 async function ensureTable(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS naz_leads (
@@ -61,6 +64,7 @@ function cleanSite(b) {
     city: clip(b.city, 60),
     about: clip(b.about, 1200),
     hero: clip(b.hero, 120),
+    heroVideo: clip(b.heroVideo, 120),
     avatar: clip(b.avatar, 120),
     instagram: clip(b.instagram, 40).replace(/^@/, '').replace(/[^a-zA-Z0-9._]/g, ''),
     whatsapp: clip(b.whatsapp, 20).replace(/\D/g, ''),
@@ -71,6 +75,7 @@ function cleanSite(b) {
   };
   if (!isFileUrl(s.hero)) s.hero = '';
   if (!isFileUrl(s.avatar)) s.avatar = '';
+  if (!isVideoUrl(s.heroVideo)) s.heroVideo = '';
   if (s.whatsapp.startsWith('8') && s.whatsapp.length === 11) s.whatsapp = '7' + s.whatsapp.slice(1);
   return s;
 }
@@ -199,12 +204,13 @@ export async function handleNaz(request, env, ctx, url, h) {
     const form = await request.formData();
     const file = form.get('file');
     if (!file || typeof file === 'string') return json({ error: 'no_file' }, { status: 400 });
-    const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type];
-    if (!ext) return json({ error: 'bad_type', message: 'Можно загружать JPG, PNG или WebP' }, { status: 415 });
-    if (file.size > MAX_IMAGE_BYTES) return json({ error: 'too_large', message: 'Фото больше 15 МБ' }, { status: 413 });
+    const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' }[file.type];
+    if (!ext) return json({ error: 'bad_type', message: 'Можно загружать фото (JPG, PNG, WebP) или видео (MP4, MOV)' }, { status: 415 });
+    const isVideo = /^video\//.test(file.type);
+    if (file.size > (isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) return json({ error: 'too_large', message: isVideo ? 'Видео больше 80 МБ, сократите или сожмите его' : 'Фото больше 15 МБ' }, { status: 413 });
     const key = `naz/${crypto.randomUUID()}.${ext}`;
     await env.BUCKET.put(key, file.stream(), { httpMetadata: { contentType: file.type, cacheControl: 'public, max-age=31536000, immutable' } });
-    try { await h.makeThumb(env, key); } catch { /* копию сделает /files/_t позже */ }
+    if (!isVideo) { try { await h.makeThumb(env, key); } catch { /* копию сделает /files/_t позже */ } }
     return json({ ok: true, url: `/files/${key}` });
   }
   { const m = p.match(/^\/naz\/api\/admin\/lead\/(\d{1,9})$/);

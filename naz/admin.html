@@ -112,14 +112,15 @@ label{display:grid;gap:6px;font:600 14px/1.2 var(--sans);color:var(--ink-2);marg
 
     <div class="pane" id="p-photos" hidden>
       <div class="card">
-        <h2>Главное фото и аватар</h2>
-        <div class="slot"><div class="ph" id="heroBox"></div><div><div style="font-weight:600;margin-bottom:8px">Главное фото (первый экран)</div><div class="btns"><button class="small" data-pick="hero">Загрузить</button><button class="small danger" data-clear="hero">Убрать</button></div></div></div>
+        <h2>Первый экран</h2>
+        <div class="slot"><div class="ph" id="videoBox"></div><div><div style="font-weight:600;margin-bottom:4px">Видео на весь экран</div><p class="muted" style="margin-bottom:8px">MP4 до 80 МБ, 10–30 секунд, без звука. Лучше снимать вертикально.</p><div class="btns"><button class="small" id="pickVideo">Загрузить видео</button><button class="small danger" data-clear="heroVideo">Убрать</button></div><p class="prog" id="vprog"></p></div></div>
+        <div class="slot"><div class="ph" id="heroBox"></div><div><div style="font-weight:600;margin-bottom:8px">Главное фото (обложка, пока грузится видео)</div><div class="btns"><button class="small" data-pick="hero">Загрузить</button><button class="small danger" data-clear="hero">Убрать</button></div></div></div>
         <div class="slot"><div class="ph" id="avatarBox" style="border-radius:50%"></div><div><div style="font-weight:600;margin-bottom:8px">Аватар (блок «обо мне»)</div><div class="btns"><button class="small" data-pick="avatar">Загрузить</button><button class="small danger" data-clear="avatar">Убрать</button></div></div></div>
       </div>
       <div class="card">
         <h2>Работы</h2>
         <div class="upl"><button class="main" id="addPhotos">+ Добавить фото</button><span class="prog" id="prog"></span></div>
-        <p class="muted" style="margin-bottom:12px">Можно выбрать сразу несколько. Стрелками меняйте порядок, ★ делает фото главным.</p>
+        <p class="muted" style="margin-bottom:12px">Можно выбрать сразу несколько. Стрелками меняйте порядок, ★ делает фото обложкой. Подпись пишется от руки внизу полароида.</p>
         <div class="photos" id="photos"></div>
       </div>
     </div>
@@ -163,6 +164,7 @@ label{display:grid;gap:6px;font:600 14px/1.2 var(--sans);color:var(--ink-2);marg
 </div>
 
 <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+<input type="file" id="vfile" accept="video/mp4,video/quicktime,video/webm" hidden>
 <input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple hidden>
 <div class="toast" id="toast" role="status"></div>
 
@@ -245,6 +247,8 @@ label{display:grid;gap:6px;font:600 14px/1.2 var(--sans);color:var(--ink-2);marg
   function img(src) { var i = document.createElement('img'); i.src = thumb(src); i.onerror = function () { i.onerror = null; i.src = src; }; i.alt = ''; return i; }
   function renderPhotos() {
     ['hero', 'avatar'].forEach(function (k) { var b = $(k + 'Box'); b.innerHTML = ''; if (S[k]) b.appendChild(img(S[k])); });
+    var vb = $('videoBox'); vb.innerHTML = '';
+    if (S.heroVideo) { var vv = document.createElement('video'); vv.src = S.heroVideo; vv.muted = true; vv.loop = true; vv.autoplay = true; vv.playsInline = true; vv.style.cssText = 'width:100%;height:100%;object-fit:cover'; vb.appendChild(vv); }
     var box = $('photos'); box.innerHTML = '';
     if (!S.gallery.length) { box.innerHTML = '<p class="muted">Фото пока нет.</p>'; return; }
     S.gallery.forEach(function (g, i) {
@@ -256,7 +260,11 @@ label{display:grid;gap:6px;font:600 14px/1.2 var(--sans);color:var(--ink-2);marg
       mk('★', 'Сделать главным', function () { S.hero = g.src; setDirty(true); renderPhotos(); toast('Это фото теперь на первом экране'); });
       mk('✕', 'Удалить', function () { if (!confirm('Убрать фото с сайта?')) return; S.gallery.splice(i, 1); setDirty(true); renderPhotos(); });
       mk('→', 'Позже', function () { if (i < S.gallery.length - 1) { var a = S.gallery; a.splice(i + 1, 0, a.splice(i, 1)[0]); setDirty(true); renderPhotos(); } });
-      d.appendChild(bar); box.appendChild(d);
+      d.appendChild(bar);
+      var wrapc = document.createElement('div');
+      var cap = document.createElement('input'); cap.placeholder = 'Подпись (необязательно)'; cap.maxLength = 120; cap.value = g.alt || ''; cap.style.cssText = 'margin-top:6px;padding:8px 10px;font-size:14px';
+      cap.oninput = function () { g.alt = cap.value; setDirty(true); };
+      wrapc.appendChild(d); wrapc.appendChild(cap); box.appendChild(wrapc);
     });
   }
   // Сжимаем на телефоне до 2400 px — загрузка в разы быстрее, качество для сайта то же
@@ -283,6 +291,15 @@ label{display:grid;gap:6px;font:600 14px/1.2 var(--sans);color:var(--ink-2);marg
     var f = this.files[0]; if (!f) return;
     toast('Загружаем…');
     upload(f).then(function (u) { S[pickKey] = u; setDirty(true); renderPhotos(); toast('Загружено, не забудьте сохранить'); }).catch(function (x) { toast(x.message); });
+  };
+  $('pickVideo').onclick = function () { $('vfile').value = ''; $('vfile').click(); };
+  $('vfile').onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    if (f.size > 80 * 1024 * 1024) { toast('Видео больше 80 МБ, сократите его'); return; }
+    $('vprog').textContent = 'Загружаем видео…'; $('pickVideo').disabled = true;
+    var fd = new FormData(); fd.append('file', f);
+    api('admin/upload', { method: 'POST', body: fd }).then(function (r) { S.heroVideo = r.url; setDirty(true); renderPhotos(); $('vprog').textContent = 'Готово, нажмите «Сохранить»'; })
+      .catch(function (x) { $('vprog').textContent = x.message; }).then(function () { $('pickVideo').disabled = false; });
   };
   $('addPhotos').onclick = function () { $('files').value = ''; $('files').click(); };
   $('files').onchange = function () {
