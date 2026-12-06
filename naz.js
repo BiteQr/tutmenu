@@ -16,6 +16,8 @@ const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
 const DEFAULT_SITE = {
   name: 'Назгуль',
   role: 'Фотограф, SMM и маркетолог',
+  slogan: 'Кадры, которые остаются',
+  look: 'dark',
   city: 'Уральск',
   about: 'Снимаю людей и заведения, веду Instagram и помогаю бизнесу выглядеть так, чтобы к нему хотелось прийти.',
   hero: '',
@@ -63,6 +65,8 @@ function cleanSite(b) {
   const s = {
     name: clip(b.name, 60) || DEFAULT_SITE.name,
     role: clip(b.role, 120),
+    slogan: clip(b.slogan, 80),
+    look: b.look === 'light' ? 'light' : 'dark',
     city: clip(b.city, 60),
     about: clip(b.about, 1200),
     hero: clip(b.hero, 120),

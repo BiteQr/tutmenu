@@ -130,6 +130,8 @@ label{display:grid;gap:6px;font:600 14px/1.2 var(--sans);color:var(--ink-2);marg
       <div class="card">
         <label>Имя<input data-f="name" maxlength="60"></label>
         <label>Кто вы (под именем)<input data-f="role" maxlength="120"></label>
+        <label>Фраза на первом экране (для светлого дизайна)<input data-f="slogan" maxlength="80"></label>
+        <label>Дизайн сайта<select data-f="look" style="font:400 16px/1.4 var(--sans);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%"><option value="dark">Тёмный (полароиды)</option><option value="light">Светлый (истории, как в журнале)</option></select></label>
         <label>Город<input data-f="city" maxlength="60"></label>
         <label>Обо мне<textarea data-f="about" maxlength="1200"></textarea></label>
         <label>Instagram (без @)<input data-f="instagram" maxlength="40"></label>
@@ -415,7 +417,7 @@ label{display:grid;gap:6px;font:600 14px/1.2 var(--sans);color:var(--ink-2);marg
   function renderInfo() {
     document.querySelectorAll('[data-f]').forEach(function (el) {
       el.value = S[el.dataset.f] || '';
-      el.oninput = function () { S[el.dataset.f] = el.value; setDirty(true); };
+      el.oninput = el.onchange = function () { S[el.dataset.f] = el.value; setDirty(true); };
     });
   }
 
