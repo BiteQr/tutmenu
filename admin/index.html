@@ -1995,7 +1995,9 @@ function renderDesignTab(container) {
     document.head.appendChild(l);
   }
   try { sessionStorage.setItem('menu_lang_asked_v1', '1'); localStorage.setItem('menu_tip_tap_v1', '1'); } catch {}
-  const src = `/?r=${encodeURIComponent(state.slug)}&preview=1`;
+  // На tutmenu.kz корень — это лендинг, меню живёт по адресу /<slug>; на доменах заведений — /?r=<slug>
+  const sales = /(^|\.)tutmenu\.kz$|\.workers\.dev$/.test(location.hostname);
+  const src = sales ? `/${encodeURIComponent(state.slug)}?preview=1` : `/?r=${encodeURIComponent(state.slug)}&preview=1`;
   container.innerHTML = `
     <div class="studio" id="studio" data-mode="${st.mode}">
       <div class="st-view">
