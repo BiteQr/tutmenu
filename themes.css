@@ -516,3 +516,17 @@ html[data-menu-bg] #sections[data-item-layout="grid"] .item { padding: 0 0 12px;
 html[data-menu-bg] #sections[data-item-layout="grid"] .item__img { border-radius: 0; }
 html[data-menu-bg] #sections[data-item-layout="grid"] .item__body { padding: 0 12px; }
 html[data-menu-bg] .hits, html[data-menu-bg] .lunch { border-radius: var(--r-l, 18px); }
+
+/* Старые браузеры без color-mix: простые сплошные цвета вместо смешанных */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  html[data-welcome="kami"] .welcome { --kami-bg: var(--surface); }
+  .kami__row, .kami__chip { background: var(--surface); }
+  html[data-menu-bg] #sections .item { background: var(--bg); }
+  html[data-menu-bg="cover"][data-menu-ink="dark"] .section__title, html[data-menu-bg="tile"][data-menu-ink="dark"] .section__title,
+  html[data-menu-bg="cover"][data-menu-ink="dark"] .section__sub, html[data-menu-bg="tile"][data-menu-ink="dark"] .section__sub { background: var(--bg); }
+}
+/* Планшет и компьютер: первый экран «Витрина» и «как KamiQR» не растягиваются на всю ширину */
+@media (min-width: 700px) {
+  .vit__hero { border-radius: 0 0 28px 28px; }
+  .vit__cats { grid-template-columns: repeat(2, 1fr); }
+}

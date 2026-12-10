@@ -686,13 +686,24 @@ async function handleAdminApi(request, env, segments) {
       // иначе вписанный "с запасом" адрес не совпадёт с реальным при заходе на сайт
       if (cols.includes('domain')) b.domain = normId(b.domain.replace(/^https?:\/\//i, '')) || null;
       // Вид главного экрана и контакты — внутрь design (JSON), остальное в нём не трогаем
-      if ('welcome_style' in b || INFO_KEYS.some((k) => ('info_' + k) in b) || MENUBG_KEYS.some((k) => k in b)) {
+      if ('welcome_style' in b || 'design_set' in b || INFO_KEYS.some((k) => ('info_' + k) in b) || MENUBG_KEYS.some((k) => k in b)) {
         const row = await env.DB.prepare('SELECT design FROM restaurants WHERE slug = ?').bind(qSlug).first();
         let dz = {};
         try { dz = JSON.parse((row && row.design) || '{}') || {}; } catch {}
         if ('welcome_style' in b) {
           const w = String(b.welcome_style || '');
           if (/^[a-z]{2,12}$/.test(w)) dz.welcomeStyle = w; else delete dz.welcomeStyle;
+        }
+        // Студия дизайна: тема, стиль, шрифты, палитра, акцент, вид и фон главного экрана, бренд.
+        // null или '' — убрать ключ (вернуть «как было по умолчанию»); остальное в design не трогаем.
+        if (b.design_set && typeof b.design_set === 'object') {
+          const ds = b.design_set;
+          for (const k of ['theme', 'style', 'palette', 'fonts', 'welcomeStyle', 'welcomeBg']) if (k in ds) {
+            const v = ds[k];
+            if (typeof v === 'string' && /^[a-z]{2,12}$/.test(v)) dz[k] = v; else delete dz[k];
+          }
+          if ('accent' in ds) { if (/^#[0-9a-f]{6}$/i.test(ds.accent || '')) dz.accent = ds.accent; else delete dz.accent; }
+          if ('brand' in ds) { if (['logo', 'logoname', 'name'].includes(ds.brand)) dz.brand = ds.brand; else delete dz.brand; }
         }
         const info = dz.info && typeof dz.info === 'object' ? dz.info : {};
         for (const k of INFO_KEYS) if (('info_' + k) in b) {
@@ -1190,6 +1201,24 @@ async function handleImportPhotos(request, env) {
   if (!auth.ok) return json({ error: auth.error }, { status: auth.status });
   const body = await request.json().catch(() => ({}));
   if (body.countOnly) return json({ ok: true, left: (await importPhotosLeft(env, slug)).total });
+  // Список всех ещё не перенесённых фото (без повторов) — браузер переносит их по одному
+  if (body.list) {
+    const { rows, total } = await importPhotosLeft(env, slug, 2000);
+    return json({ ok: true, left: total, srcs: [...new Set(rows.map((r) => r.src))] });
+  }
+  // Одно фото: скачать, уменьшить, положить к нам и заменить ссылку везде, где оно стоит
+  if (body.src) {
+    const src = String(body.src);
+    if (!IMPORT_SRC.test(src)) return json({ error: 'forbidden_host' }, { status: 403 });
+    try {
+      const local = await storeRemoteImage(env, slug, src);
+      await env.DB.batch(IMPORT_PHOTO_COLS.map(([t, c]) => env.DB.prepare(
+        `UPDATE ${t} SET ${c} = ?2 WHERE ${t === 'restaurants' ? 'slug' : 'restaurant_id'} = ?1 AND ${c} = ?3`).bind(slug, local, src)));
+      return json({ ok: true, url: local });
+    } catch (err) {
+      return json({ ok: false, error: String(err.message || err).slice(0, 200) });
+    }
+  }
   const skip = new Set(Array.isArray(body.skip) ? body.skip.map(String) : []);
   const { rows } = await importPhotosLeft(env, slug, 6 + skip.size);
   const todo = rows.filter((r) => !skip.has(r.src)).slice(0, 6);

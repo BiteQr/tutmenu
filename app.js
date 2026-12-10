@@ -102,10 +102,15 @@
       if (design.welcome === false && (!location.hash || location.hash === '#/' || location.hash === '#')) location.replace('#/menu');
       return;
     }
+    // Тема конструктора была (например, в живом превью студии) — снимаем её переменные, возвращаем пресет
+    const rs = document.documentElement.style;
+    ['--bg', '--text', '--muted', '--muted-2', '--surface', '--surface-2', '--line', '--panel', '--font', '--font-display', '--display-weight', '--display-case', '--display-track', '--display-style']
+      .forEach((k) => rs.removeProperty(k));
+    ['design', 'mode', 'style', 'palette'].forEach((k) => delete document.documentElement.dataset[k]);
     const preset = VALID_PRESETS.includes(s.theme) ? s.theme : 'modern';
     document.documentElement.dataset.preset = preset;
 
-    const accent = String(s.accentColor || '').trim();
+    const accent = String((design && design.accent) || s.accentColor || '').trim();
     if (/^#[0-9a-f]{6}$/i.test(accent)) document.documentElement.style.setProperty('--dark', accent);
     else document.documentElement.style.removeProperty('--dark');
 

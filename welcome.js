@@ -210,8 +210,9 @@
       if (b.type === 'menu') {
         const c = cats.get(String(b.url)) || null;
         const img = c && (c.thumb || c.image);
+        const full = c && c.image ? esc(safeUrl(c.image)) : '';
         tiles.push(`<a class="kami__tile" href="#/menu" ${b.url ? `data-open-cat="${esc(b.url)}"` : ''}>
-          ${img ? `<img src="${esc(safeUrl(img))}" alt="" loading="lazy">` : ''}<span>${esc(I18n.f(b, 'title'))}</span></a>`);
+          ${img ? `<img src="${esc(safeUrl(img))}" alt="" loading="lazy" onerror="this.onerror=null;${full ? `this.src='${full}'` : 'this.remove()'}">` : ''}<span>${esc(I18n.f(b, 'title'))}</span></a>`);
         return;
       }
       if (b.type === 'label') { push(`<p class="kami__label">${esc(I18n.f(b, 'title'))}</p>`, 'label'); return; }
