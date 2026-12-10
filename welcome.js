@@ -253,6 +253,68 @@
       ${infoRows.length || social.length ? `<section class="kami__card kami__about" id="kamiInfo">${infoRows.join('')}${social.length ? `<div class="kami__chips">${social.join('')}</div>` : ''}</section>` : ''}`;
   }
 
+  /* ---------- Вид «Витрина»: большое фото с названием поверх, статус «Открыто до …»,
+     быстрые действия кружками, категории крупными карточками 2 в ряд, остальное — компактным списком ---------- */
+  const VT = {
+    ru: { open: 'Открыто до {t}', closed: 'Закрыто · откроемся в {t}', call: 'Позвонить', route: 'Маршрут', menu: 'Меню', more: 'Ещё' },
+    kk: { open: '{t} дейін ашық', closed: 'Жабық · {t} ашыламыз', call: 'Қоңырау', route: 'Бағыт', menu: 'Мәзір', more: 'Тағы' },
+    en: { open: 'Open until {t}', closed: 'Closed · opens at {t}', call: 'Call', route: 'Directions', menu: 'Menu', more: 'More' }
+  };
+  function renderVitrina(data) {
+    let box = $('.vitrina', root);
+    const s = data.settings;
+    if (document.documentElement.dataset.welcome !== 'vitrina') { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.className = 'vitrina'; root.appendChild(box); }
+    const L = I18n.lang, V = VT[L] || VT.ru, T = KAMI_T[L] || KAMI_T.ru;
+    const info = (s.design && s.design.info) || {};
+    const loc = (k) => info[k + '_' + L] || info[k + '_ru'] || info[k + '_kk'] || '';
+    const cats = new Map((data.categories || []).map((c) => [String(c.id), c]));
+    const card = (id, title, c) => {
+      const img = c && (c.image || c.thumb);
+      return `<a class="vit__cat" href="#/menu" ${id ? `data-open-cat="${esc(id)}"` : ''}>
+        ${img ? `<img src="${esc(safeUrl(img))}" alt="" loading="lazy">` : ''}<span>${esc(title)}</span><b>${ICON.arrow}</b></a>`;
+    };
+    const tiles = [], rest = [];
+    let route = '';
+    data.buttons.forEach((b) => {
+      if (b.type === 'menu') { tiles.push(card(b.url, I18n.f(b, 'title'), cats.get(String(b.url)))); return; }
+      if (b.type === 'label') return;
+      if (!route && b.type === 'link' && /2gis\.|yandex\.[a-z]+\/maps|google\.[a-z.]+\/maps|maps\.app\.goo/i.test(b.url || '')) { route = b.url; return; }
+      const external = b.type === 'link' && /^https?:/i.test(b.url || '');
+      rest.push(`<a class="vit__row" href="${esc(hrefOf(b))}" ${external ? 'target="_blank" rel="noopener"' : ''} ${b.type === 'text' ? `data-text-btn="${esc(b.id)}"` : ''}>
+        <span>${esc(I18n.f(b, 'title'))}</span><b>${ICON.arrow}</b></a>`);
+    });
+    if (!tiles.length) (data.categories || []).forEach((c) => tiles.push(card(c.id, I18n.f(c, 'title'), c)));
+    const phone = String(info.phone || '').replace(/[^\d+]/g, '');
+    const wa = String(s.whatsapp || '').replace(/\D/g, '');
+    const acts = [
+      `<a class="vit__act" href="#/menu"><i>${ICON.page}</i><span>${V.menu}</span></a>`,
+      phone && `<a class="vit__act" href="tel:${esc(phone)}"><i>${ICON.tel}</i><span>${V.call}</span></a>`,
+      wa && `<a class="vit__act" href="https://wa.me/${wa}" target="_blank" rel="noopener"><i>${ICON.wa}</i><span>WhatsApp</span></a>`,
+      route && `<a class="vit__act" href="${esc(safeUrl(route))}" target="_blank" rel="noopener"><i>${ICON.pin}</i><span>${V.route}</span></a>`,
+      info.instagram && `<a class="vit__act" href="${esc(safeUrl(info.instagram))}" target="_blank" rel="noopener"><i>${ICON.insta}</i><span>Instagram</span></a>`,
+      info.tiktok && `<a class="vit__act" href="${esc(safeUrl(info.tiktok))}" target="_blank" rel="noopener"><i>${ICON.tiktok}</i><span>TikTok</span></a>`
+    ].filter(Boolean).slice(0, 5);
+    const open = isOpenNow(s.hoursFrom, s.hoursTo);
+    const status = s.hoursFrom && s.hoursTo ? `<p class="vit__status ${open ? 'is-open' : 'is-closed'}"><i></i>${esc((open ? V.open : V.closed).replace('{t}', open ? s.hoursTo : s.hoursFrom))}</p>` : '';
+    const logo = s.logoWelcome || s.logoHeader || s.logo;
+    const tagline = I18n.f(s, 'tagline');
+    const foot = [loc('address'), loc('schedule')].filter(Boolean);
+    box.innerHTML = `
+      <header class="vit__hero">
+        ${s.bgImage ? `<img class="vit__bg" src="${esc(safeUrl(s.bgImage))}" alt="">` : ''}
+        <div class="vit__top">
+          ${logo ? `<div class="vit__logo"><img src="${esc(safeUrl(logo))}" alt=""></div>` : '<span></span>'}
+          ${I18n.langs.length > 1 ? `<div class="vit__langs">${I18n.langs.map((l) => `<button type="button" data-lang="${l}" class="${l === L ? 'is-active' : ''}">${esc(I18n.SHORT[l] || l.toUpperCase())}</button>`).join('')}</div>` : ''}
+        </div>
+        <div class="vit__title">${status}<h1>${esc(s.name || '')}</h1>${tagline ? `<p>${esc(tagline)}</p>` : ''}</div>
+      </header>
+      <nav class="vit__acts">${acts.join('')}</nav>
+      ${tiles.length ? `<section class="vit__cats${tiles.length % 2 ? ' is-odd' : ''}">${tiles.join('')}</section>` : ''}
+      ${rest.length ? `<section class="vit__list">${rest.join('')}</section>` : ''}
+      ${foot.length ? `<footer class="vit__foot">${foot.map((t) => `<span>${esc(t)}</span>`).join('')}</footer>` : ''}`;
+  }
+
   /** Кнопка-страница с текстом (например «Муссовые десерты»: как хранить, состав) */
   function openTextPage(b) {
     const el = document.createElement('div');
@@ -278,6 +340,7 @@
     renderHours(s);
     renderButtons(data.buttons);
     renderKami(data);
+    renderVitrina(data);
   }
 
   // Делегирование событий
