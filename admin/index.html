@@ -499,12 +499,12 @@ const SCHEMAS = {
     title: 'Кнопки на главной', endpoint: 'buttons', icon: '🔘',
     fields: [
       { key: 'active', type: 'check', label: 'Показывать', default: true },
-      { key: 'type', type: 'select', label: 'Тип', options: [['menu','Открыть меню'],['link','Внешняя ссылка'],['tel','Позвонить']] },
+      { key: 'type', type: 'select', label: 'Тип', options: [['menu','Открыть меню'],['link','Внешняя ссылка'],['tel','Позвонить'],['text','Страница с текстом'],['label','Подпись над ссылками (вид «как KamiQR»)']] },
       { key: 'style', type: 'select', label: 'Вид', options: [['primary','Основная (крупная)'],['outline','Обычная'],['wide','На всю ширину'],['text','Текстовая']] },
       { key: 'title_ru', type: 'text', label: 'Текст (рус)', required: true },
       { key: 'title_kk', type: 'text', label: 'Текст (қаз)' },
       { key: 'title_en', type: 'text', label: 'Текст (англ)' },
-      { key: 'url', type: 'text', label: 'Ссылка / id категории / телефон' },
+      { key: 'url', type: 'textarea', label: 'Ссылка / id категории / телефон / текст страницы' },
     ],
     rowTitle: (r) => r.title_ru || '(без текста)',
     rowSub: (r) => r.type
@@ -1555,6 +1555,14 @@ const SETTINGS_FIELDS = [
   { key: 'whatsapp', type: 'text', label: 'WhatsApp для заказов (только цифры, с кодом страны)' },
   { key: 'promo_style', type: 'select', label: 'Как показывать акции', options: [['banner','Широкие баннеры'],['stories','Квадратики-сторис (как в 2ГИС): видео на весь экран по нажатию']] },
   { key: 'order_mode', type: 'select', label: 'Что делает кнопка в корзине', options: [['whatsapp','Заказ в WhatsApp'],['waiter','«Показать официанту» — гость показывает список, заказ принимает официант']] },
+  { key: 'welcome_style', type: 'select', label: 'Вид главного экрана', options: [['','Классика — фото или видео на весь экран, логотип по центру (как у Типа Граф)'],['kami','Как KamiQR — фото сверху, логотип в углу, категории плитками с фото, ссылки и контакты'],['taplink','Таплинк — логотип в круге, кнопки столбиком'],['split','Сплит — фото сверху, логотип на стыке'],['card','Карточка — фото фоном, внизу карточка'],['poster','Постер — крупное название поверх фото'],['typo','Типографика — без фото, название на цвете']] },
+  { key: 'info_address_ru', type: 'text', label: 'Адрес (рус) — для главного экрана' },
+  { key: 'info_address_kk', type: 'text', label: 'Адрес (қаз)' },
+  { key: 'info_schedule_ru', type: 'text', label: 'Режим работы текстом (рус), например «Ежедневно с 12:00 до 01:00»' },
+  { key: 'info_schedule_kk', type: 'text', label: 'Режим работы (қаз)' },
+  { key: 'info_phone', type: 'text', label: 'Телефон для гостей' },
+  { key: 'info_instagram', type: 'text', label: 'Instagram (ссылка)' },
+  { key: 'info_tiktok', type: 'text', label: 'TikTok (ссылка)' },
   { key: 'theme', type: 'select', label: 'Стиль оформления', options: [['modern','Modern — универсальный'],['premium','Premium — рестораны высокой кухни'],['friendly','Friendly — кофейни и детское меню'],['bold','Bold — бары и стрит-фуд']] },
   { key: 'accent_color', type: 'text', label: 'Свой акцентный цвет (необязательно, формат #rrggbb)' },
   { key: 'logo_welcome', type: 'image', label: 'Логотип на главном экране (светлый)' },
@@ -2052,7 +2060,13 @@ async function pdfFileToPages(file) {
 
 function renderImportTab(container) {
   const st = state.imp || (state.imp = { pages: [], status: [], groups: [], busy: false, catId: '', newCat: '' });
-  const U = state.impUrl || (state.impUrl = { url: '', busy: false, data: null, off: {}, photos: true, info: true, progress: '' });
+  const U = state.impUrl || (state.impUrl = { url: '', busy: false, data: null, off: {}, replace: true, design: true, photosLeft: 0, progress: '' });
+  // Фото, которые ещё лежат на старом сервисе (перенос прервали) — предложим докачать
+  if (U.checked !== state.slug) {
+    U.checked = state.slug;
+    api(`/import-photos?restaurant=${state.slug}`, { method: 'POST', body: { countOnly: true } })
+      .then((r) => { if (r.left && !U.busy && !U.data) { U.photosLeft = r.left; renderImportTab(container); } }).catch(() => {});
+  }
   const cats = state.categories || [];
   const total = st.groups.reduce((n, g) => n + g.items.filter((x) => x.on).length, 0);
   const done = st.status.filter((x) => x === 'done' || x === 'err').length;
@@ -2150,48 +2164,60 @@ function impUrlHTML(U) {
   let count = 0, photos = 0;
   if (d) d.categories.forEach((c, ci) => c.sections.forEach((s, si) => {
     if (U.off[secKey(ci, si)]) return;
-    s.items.forEach((it) => { if (!it.hidden) { count++; if (it.image) photos++; } });
+    s.items.forEach((it) => { count++; if (it.image) photos++; });
   }));
-  const fills = d ? [['tagline_ru', 'слоган'], ['whatsapp', 'WhatsApp'], ['hours_from', 'часы работы']].filter(([k]) => d.info[k] && !String(state.settings[k] || '').trim()).map(([, n]) => n) : [];
+  const hasMenu = (state.menuItems || []).length > 0;
+  const info = d ? d.info || {} : {};
+  const extras = d ? [
+    info.logo && 'логотип', info.bg_image && 'фон', (d.links || []).length && `ссылки (${d.links.length})`, (d.pages || []).length && `страницы (${d.pages.length})`,
+    (d.slides || []).length && `баннеры (${d.slides.length})`, info.address_ru && 'адрес', (info.schedule_ru || info.hours_from) && 'часы работы', info.phone && 'телефон', info.instagram && 'Instagram'
+  ].filter(Boolean) : [];
   return `
     <div class="panel">
       <div class="panel-head"><h2>🔗 Перенести меню по ссылке</h2></div>
       <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">
-        Если у заведения уже есть онлайн-меню — вставьте ссылку на него. Перенесём категории, разделы, блюда на трёх языках, цены и все фото.
+        Если у заведения уже есть онлайн-меню — вставьте ссылку. Переносим точную копию: категории, разделы и блюда в том же порядке,
+        три языка, цены и размеры, стоп-лист, все фото, логотип, фон, кнопки-ссылки, адрес, часы и контакты.
         Сейчас поддерживается <b>KamiQR</b> (ссылки вида <code>название.kamiqr.com/menu/…</code>).
       </p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <input type="text" id="impUrl" value="${esc(U.url)}" placeholder="asia-town.kamiqr.com/menu/delivery" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font-size:15px;" ${U.busy ? 'disabled' : ''}>
+        <input type="text" id="impUrl" value="${esc(U.url)}" placeholder="maida.kamiqr.com/menu/basic" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font-size:15px;" ${U.busy ? 'disabled' : ''}>
         <button class="btn btn-dark" id="impUrlLoad" ${U.busy ? 'disabled' : ''}>${U.busy && !d ? 'Читаю меню…' : 'Загрузить'}</button>
       </div>
       ${d ? `
         <div class="impu-head">
-          <b>${esc(d.name || 'Меню')}</b> · ${esc(d.source)} · ${d.categories.reduce((n, c) => n + c.sections.length, 0)} разделов
+          <b>${esc(d.name || 'Меню')}</b> · ${esc(d.source)} · ${d.categories.length} категорий · ${d.categories.reduce((n, c) => n + c.sections.length, 0)} разделов · ${count} блюд · ${photos} фото
         </div>
         ${d.categories.map((c, ci) => `
           <div class="impu-cat">
-            <div class="impu-cat__title">${c.image ? `<img src="${esc(c.image)}" alt="">` : ''}<span>${esc(c.title_ru || 'Без названия')}</span><small>категория</small></div>
-            ${c.sections.map((s, si) => { const on = !U.off[secKey(ci, si)]; const vis = s.items.filter((it) => !it.hidden); return `
+            <div class="impu-cat__title">${c.image ? `<img src="${esc(c.image)}" alt="">` : ''}<span>${ci + 1}. ${esc(c.title_ru || 'Без названия')}</span><small>${c.hidden ? 'скрыта · ' : ''}категория</small></div>
+            ${c.sections.map((s, si) => { const on = !U.off[secKey(ci, si)]; return `
               <details class="impu-sec${on ? '' : ' is-off'}">
                 <summary>
                   <input type="checkbox" data-impu-sec="${secKey(ci, si)}" ${on ? 'checked' : ''} ${U.busy ? 'disabled' : ''}>
-                  <b>${esc(s.title_ru || 'Без названия')}</b><span>${vis.length} блюд</span>
+                  <b>${esc(s.title_ru || 'Без названия')}</b><span>${s.items.length} блюд${s.hidden ? ' · скрыт' : ''}</span>
                 </summary>
-                <div class="impu-items">${vis.map((it) => `
-                  <div class="impu-item${it.off ? ' is-stop' : ''}">
+                <div class="impu-items">${s.items.map((it) => `
+                  <div class="impu-item${it.off || it.hidden ? ' is-stop' : ''}">
                     ${it.thumb || it.image ? `<img src="${esc(it.thumb || it.image)}" alt="" loading="lazy">` : '<i></i>'}
                     <div><b>${esc(it.title_ru)}</b><small>${esc(it.description_ru || '')}</small></div>
-                    <span>${it.variants.length ? it.variants.map((v) => esc(v.label) + ' ' + money(v.price)).join(' · ') : it.price ? money(it.price) : '—'}${it.off ? '<br><em>стоп-лист</em>' : ''}</span>
+                    <span>${it.variants.length ? it.variants.map((v) => esc(v.label) + ' ' + money(v.price)).join(' · ') : it.price ? money(it.price) : '—'}${it.off ? '<br><em>стоп-лист</em>' : it.hidden ? '<br><em>скрыто</em>' : ''}</span>
                   </div>`).join('')}</div>
               </details>`; }).join('')}
           </div>`).join('')}
-        <label class="field-check" style="margin-top:12px;"><input type="checkbox" id="impuPhotos" ${U.photos ? 'checked' : ''} ${U.busy ? 'disabled' : ''}> Перенести фото (${photos}) — уменьшим, чтобы меню грузилось быстро</label>
-        ${fills.length ? `<label class="field-check" style="margin-top:6px;"><input type="checkbox" id="impuInfo" ${U.info ? 'checked' : ''} ${U.busy ? 'disabled' : ''}> Заодно заполнить пустые настройки: ${fills.join(', ')}</label>` : ''}
-        <p class="field-hint" style="margin-top:8px;">Блюда из стоп-листа перенесутся выключенными. Названия и описания — на всех языках, что были в старом меню. Категории с таким же названием, как у вас, не дублируются.</p>
+        ${(d.links || []).length || (d.pages || []).length ? `<div class="impu-cat"><div class="impu-cat__title"><span>Кнопки главного экрана</span><small>в этом порядке</small></div>
+          <div class="impu-items">${d.categories.filter((c) => !c.hidden).map((c) => `<div class="impu-item"><i></i><div><b>${esc(c.title_ru)}</b><small>открывает категорию меню</small></div><span></span></div>`).join('')}
+          ${(d.pages || []).map((p) => `<div class="impu-item"><i></i><div><b>${esc(p.title_ru)}</b><small>${esc(p.text.slice(0, 120))}…</small></div><span>страница</span></div>`).join('')}
+          ${(d.links || []).map((l) => `<div class="impu-item"><i></i><div><b>${esc((l.group_ru && l.group_ru.trim() ? l.group_ru.trim() + ' ' : '') + (l.title_ru || ''))}</b><small>${esc(l.url)}</small></div><span>ссылка</span></div>`).join('')}</div></div>` : ''}
+        <label class="field-check" style="margin-top:12px;"><input type="checkbox" id="impuReplace" ${U.replace ? 'checked' : ''} ${U.busy ? 'disabled' : ''}> <span><b>Заменить меню целиком — точная копия.</b> ${hasMenu ? `Текущие ${state.menuItems.length} блюд, разделы, категории и кнопки главной удалятся.` : ''} Без галочки — добавим к тому, что уже есть.</span></label>
+        <label class="field-check" style="margin-top:6px;"><input type="checkbox" id="impuDesign" ${U.design ? 'checked' : ''} ${U.busy ? 'disabled' : ''}> <span>Перенести оформление: ${extras.join(', ') || 'слоган и контакты'} и главный экран «как в KamiQR» (вид потом можно сменить в Настройках)</span></label>
+        <p class="field-hint" style="margin-top:8px;">Блюда из стоп-листа и скрытые переносятся выключенными — включите их, когда нужно. Фото сначала показываются со старого сервиса, затем перекладываются к нам и уменьшаются; если закрыть страницу — продолжим с того же места при следующем переносе.</p>
         <div class="imp-sum">
-          <span style="font-size:14px;">${U.progress ? esc(U.progress) : `<b>${count}</b> блюд`}</span>
+          <span style="font-size:14px;">${U.progress ? esc(U.progress) : `<b>${count}</b> блюд · <b>${photos}</b> фото`}</span>
           <button class="btn btn-dark" id="impuSave" ${count && !U.busy ? '' : 'disabled'}>${U.busy ? 'Переношу…' : 'Перенести в меню'}</button>
-        </div>` : ''}
+        </div>` : U.photosLeft ? `
+        <div class="imp-sum"><span style="font-size:14px;">${U.progress ? esc(U.progress) : `Ещё не перенесены фото: <b>${U.photosLeft}</b>`}</span>
+          <button class="btn btn-dark" id="impuPhotosOnly" ${U.busy ? 'disabled' : ''}>Докачать фото</button></div>` : ''}
     </div>`;
 }
 
@@ -2211,71 +2237,52 @@ function wireImpUrl(container, U) {
     cb.onclick = (e) => e.stopPropagation();
     cb.onchange = () => { U.off[cb.dataset.impuSec] = !cb.checked; renderImportTab(container); };
   });
-  const ph = document.getElementById('impuPhotos'); if (ph) ph.onchange = () => { U.photos = ph.checked; renderImportTab(container); };
-  const inf = document.getElementById('impuInfo'); if (inf) inf.onchange = () => { U.info = inf.checked; };
+  const rp = document.getElementById('impuReplace'); if (rp) rp.onchange = () => { U.replace = rp.checked; };
+  const ds = document.getElementById('impuDesign'); if (ds) ds.onchange = () => { U.design = ds.checked; };
   const save = document.getElementById('impuSave'); if (save) save.onclick = () => impUrlSave(container, U);
+  const po = document.getElementById('impuPhotosOnly'); if (po) po.onclick = () => impPhotos(container, U);
+}
+
+/** Перекладываем фото к нам порциями по 6; не скачавшиеся пропускаем (они остаются по старой ссылке) */
+async function impPhotos(container, U) {
+  U.busy = true;
+  const skip = [];
+  let done = 0, left = U.photosLeft || 0, stall = 0;
+  const tick = () => { U.progress = `Фото: перенесено ${done}, осталось ${left}${skip.length ? ` · не скачалось ${skip.length}` : ''}`; renderImportTab(container); };
+  tick();
+  while (true) {
+    let r;
+    try { r = await api(`/import-photos?restaurant=${state.slug}`, { method: 'POST', body: { skip } }); }
+    catch (err) { if (++stall > 3) break; await new Promise((res) => setTimeout(res, 1500)); continue; }
+    stall = 0;
+    done += r.done; left = r.left;
+    r.failed.forEach((f) => skip.push(f.src));
+    tick();
+    if (!r.done && !r.failed.length) break;
+    if (left <= skip.length) break;
+  }
+  U.photosLeft = left; U.busy = false;
+  U.progress = left > skip.length ? `Осталось фото: ${left} — нажмите «Докачать фото»` : skip.length ? `Готово. ${skip.length} фото не скачалось — они показываются со старого сервиса, можно заменить во вкладке «Блюда»` : 'Готово: все фото у нас';
+  await Promise.all([reloadTable('categories', 'categories'), reloadTable('menuItems', 'menu-items'), reloadTable('promos', 'promos').catch(() => {})]);
+  renderImportTab(container);
 }
 
 async function impUrlSave(container, U) {
   const d = U.data;
-  const plan = d.categories.map((c, ci) => ({ c, secs: c.sections.map((s, si) => ({ s, items: s.items.filter((it) => !it.hidden) })).filter((x, si) => !U.off[ci + '.' + si] && x.items.length) })).filter((x) => x.secs.length);
-  const total = plan.reduce((n, x) => n + x.secs.reduce((k, y) => k + y.items.length, 0), 0);
-  if (!total || !confirm(`Перенести в меню «${state.settings.name || state.slug}» ${total} блюд${U.photos ? ' вместе с фото' : ''}?`)) return;
-  const pick = (o, pre) => ({ [pre + '_ru']: o[pre + '_ru'] || '', [pre + '_kk']: o[pre + '_kk'] || '', [pre + '_en']: o[pre + '_en'] || '' });
-  const photo = async (url) => {
-    if (!U.photos || !url) return '';
-    try { return (await api(`/import-image?restaurant=${state.slug}`, { method: 'POST', body: { url } })).url || ''; }
-    catch { failed++; return ''; }
-  };
-  let done = 0, failed = 0;
-  const tick = (t) => { U.progress = t || `Переношу… ${done} из ${total}${failed ? ` · без фото: ${failed}` : ''}`; renderImportTab(container); };
-  U.busy = true; tick();
+  const skip = Object.keys(U.off).filter((k) => U.off[k]);
+  const total = d.categories.reduce((n, c, ci) => n + c.sections.reduce((k, s, si) => k + (U.off[ci + '.' + si] ? 0 : s.items.length), 0), 0);
+  const what = U.replace ? `Заменить меню «${state.settings.name || state.slug}» точной копией (${total} блюд)? Текущее меню и кнопки главной удалятся.` : `Добавить в меню «${state.settings.name || state.slug}» ${total} блюд?`;
+  if (!total || !confirm(what)) return;
+  U.busy = true; U.progress = 'Переношу категории, разделы и блюда…'; renderImportTab(container);
   try {
-    // Пустые настройки заведения: слоган, WhatsApp, часы
-    if (U.info) {
-      const body = {};
-      ['tagline_ru', 'tagline_kk', 'tagline_en', 'whatsapp', 'hours_from', 'hours_to'].forEach((k) => {
-        if (d.info[k] && !String(state.settings[k] || '').trim()) body[k] = d.info[k];
-      });
-      if (Object.keys(body).length) { await api(`/restaurants?restaurant=${state.slug}`, { method: 'PUT', body }); Object.assign(state.settings, body); }
-    }
-    const norm = (t) => String(t || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
-    let catSort = nextSort(state.categories || []), secSort = nextSort(state.sections || []);
-    const jobs = [];
-    for (const { c, secs } of plan) {
-      let cat = (state.categories || []).find((x) => norm(x.title_ru) === norm(c.title_ru));
-      let catId = cat && cat.id;
-      if (!catId) {
-        const r = await api(`/categories?restaurant=${state.slug}`, { method: 'POST', body: { ...pick(c, 'title'), image: await photo(c.image), active: 1, sort: catSort } });
-        catId = r.id; catSort += 10;
-      }
-      for (const { s, items } of secs) {
-        const r = await api(`/sections?restaurant=${state.slug}`, { method: 'POST', body: { ...pick(s, 'title'), ...pick(s, 'subtitle'), category_id: catId, active: 1, sort: secSort } });
-        secSort += 10;
-        items.forEach((it, i) => jobs.push({ it, secId: r.id, sort: (i + 1) * 10 }));
-      }
-    }
-    // Блюда — по 4 параллельно (фото скачиваются и уменьшаются на сервере)
-    const queue = [...jobs];
-    const worker = async () => {
-      while (queue.length) {
-        const { it, secId, sort } = queue.shift();
-        const image = await photo(it.image);
-        await api(`/menu-items?restaurant=${state.slug}`, { method: 'POST', body: {
-          section_id: secId, ...pick(it, 'title'), ...pick(it, 'description'), image,
-          price: Number(it.price) || 0, variants: it.variants && it.variants.length ? JSON.stringify(it.variants) : '',
-          active: it.off ? 0 : 1, sort
-        } });
-        done++; tick();
-      }
-    };
-    await Promise.all([worker(), worker(), worker(), worker()]);
-    await Promise.all([reloadTable('categories', 'categories'), reloadTable('sections', 'sections'), reloadTable('menuItems', 'menu-items')]);
-    state.impUrl = null;
-    toast(`Перенесено блюд: ${done}${failed ? ` · ${failed} фото не скачалось — их можно добавить во вкладке «Блюда»` : ''}`);
-    state.tab = 'menuItems'; renderTabs(); renderTab();
+    const r = await api(`/import-apply?restaurant=${state.slug}`, { method: 'POST', body: { menu: d, replace: !!U.replace, design: !!U.design, skip } });
+    toast(`Перенесено: ${r.categories} категорий, ${r.sections} разделов, ${r.items} блюд, ${r.buttons} кнопок`);
+    await Promise.all([reloadTable('categories', 'categories'), reloadTable('sections', 'sections'), reloadTable('menuItems', 'menu-items'), reloadTable('buttons', 'buttons').catch(() => {})]);
+    try { const s = await api(`/restaurants?restaurant=${state.slug}`); if (s && s.restaurant) Object.assign(state.settings, s.restaurant); } catch {}
+    U.data = null; U.photosLeft = r.photos;
+    await impPhotos(container, U);
   } catch (err) {
-    U.busy = false; tick(`Остановилось на ${done} из ${total}: ${err.message}`);
+    U.busy = false; U.progress = 'Не получилось: ' + err.message; renderImportTab(container);
     toast('Ошибка: ' + err.message);
   }
 }

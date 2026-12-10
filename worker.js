@@ -628,6 +628,12 @@ async function handleAdminApi(request, env, segments) {
         if (!mine(qSlug)) return json({ error: 'forbidden' }, { status: 403 });
         const row = await env.DB.prepare('SELECT * FROM restaurants WHERE slug = ?').bind(qSlug).first();
         if (!row) return json({ error: 'not_found' }, { status: 404 });
+        // Вид главного экрана и контакты лежат в design — отдаём плоскими полями для формы настроек
+        try {
+          const dz = JSON.parse(row.design || '{}') || {};
+          row.welcome_style = dz.welcomeStyle || '';
+          for (const k of INFO_KEYS) row['info_' + k] = (dz.info && dz.info[k]) || '';
+        } catch { /* битый design — поля пустые */ }
         if (me.role === 'owner') {
           const editors = await env.DB.prepare("SELECT email FROM admin_users WHERE restaurant_id = ? AND role = 'editor'").bind(qSlug).all();
           row.editorEmails = editors.results.map((r) => r.email);
@@ -677,6 +683,23 @@ async function handleAdminApi(request, env, segments) {
       // Домен чистим тем же способом, что и при поиске по hostname (без https://, www., слэша) —
       // иначе вписанный "с запасом" адрес не совпадёт с реальным при заходе на сайт
       if (cols.includes('domain')) b.domain = normId(b.domain.replace(/^https?:\/\//i, '')) || null;
+      // Вид главного экрана и контакты — внутрь design (JSON), остальное в нём не трогаем
+      if ('welcome_style' in b || INFO_KEYS.some((k) => ('info_' + k) in b)) {
+        const row = await env.DB.prepare('SELECT design FROM restaurants WHERE slug = ?').bind(qSlug).first();
+        let dz = {};
+        try { dz = JSON.parse((row && row.design) || '{}') || {}; } catch {}
+        if ('welcome_style' in b) {
+          const w = String(b.welcome_style || '');
+          if (/^[a-z]{2,12}$/.test(w)) dz.welcomeStyle = w; else delete dz.welcomeStyle;
+        }
+        const info = dz.info && typeof dz.info === 'object' ? dz.info : {};
+        for (const k of INFO_KEYS) if (('info_' + k) in b) {
+          const v = String(b['info_' + k] || '').trim().slice(0, 300);
+          if (v) info[k] = v; else delete info[k];
+        }
+        dz.info = info;
+        await env.DB.prepare('UPDATE restaurants SET design = ? WHERE slug = ?').bind(JSON.stringify(dz), qSlug).run();
+      }
       if (cols.length) {
         const set = cols.map((c) => `${c} = ?`).join(', ');
         await env.DB.prepare(`UPDATE restaurants SET ${set} WHERE slug = ?`).bind(...cols.map((c) => toSql(b[c])), qSlug).run();
@@ -809,6 +832,16 @@ const kamiTr = (o, pre) => {
   return { [pre + '_ru']: stripTags(o.RU), [pre + '_kk']: stripTags(o.KZ), [pre + '_en']: stripTags(o.EN) };
 };
 
+/** «Ежедневно с 12:00 до 01:00», «10:00–23:00», «11.00 - 02.00» → ['12:00', '01:00'] */
+function parseHours(t) {
+  const m = String(t || '').match(/(\d{1,2})[:.](\d{2})\s*(?:[–—-]|до|to)\s*(\d{1,2})[:.](\d{2})/i);
+  const p2 = (h) => String(h).padStart(2, '0');
+  return m ? [`${p2(m[1])}:${m[2]}`, `${p2(m[3])}:${m[4]}`] : ['', ''];
+}
+
+/** KamiQR → наш формат. Порядок категорий, разделов и блюд — ровно как в исходном меню;
+ *  скрытое там переносится выключенным (а не теряется). Плюс оформление главного экрана:
+ *  логотип, фон, слоган, ссылки-кнопки, страницы с текстом, баннеры, адрес, часы, контакты. */
 function parseKamiQR(W) {
   const d = W && W.data;
   if (!d || !d.tree || !d.items) throw new Error('no_menu');
@@ -866,15 +899,33 @@ function parseKamiQR(W) {
     if (cat.sections.length) categories.push(cat);
   }
   const o = d.orgAttrs || {};
-  const hours = String((o.schedule && (o.schedule.RU || Object.values(o.schedule)[0])) || '').match(/(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})/);
+  const sched = kamiTr(o.schedule, 'schedule');
+  const [hFrom, hTo] = parseHours(sched.schedule_ru || sched.schedule_kk || sched.schedule_en);
+  const rgb = (a) => Array.isArray(a) && a.length === 3 ? '#' + a.map((n) => Math.max(0, Math.min(255, n | 0)).toString(16).padStart(2, '0')).join('') : '';
+  const phone = String(((o.phoneContacts || [])[0] || {}).number || '').replace(/[^\d+]/g, '');
+  // Кнопки главного экрана в том же порядке, что у них: группы ссылок («Как доехать: 2GIS», «Оставить отзыв»)
+  const links = [];
+  for (const g of d.linkGroups || []) {
+    const group = kamiTr(g.groupName, 'group');
+    for (const l of g.links || []) if (l && l.url) links.push({ ...group, ...kamiTr(l.caption, 'title'), url: String(l.url).trim() });
+  }
+  const pages = (d.customPageLinks || []).slice().sort((a, b) => (a.position || 0) - (b.position || 0))
+    .map((x) => ({ ...kamiTr(x.title, 'title'), slug: String(x.url || ''), text: '' }));
   return {
     source: 'KamiQR', name: stripTags(o.name || d.name || ''),
     info: {
       ...kamiTr(o.desc, 'tagline'),
       whatsapp: String((o.whatsapp && o.whatsapp.number) || '').replace(/\D/g, ''),
-      hours_from: hours ? hours[1] : '', hours_to: hours ? hours[2] : '',
-      bg_image: o.backgroundImg ? `${assets}/menuOrgAttrsBackgrounds/${o.backgroundImg}` : ''
+      hours_from: hFrom, hours_to: hTo,
+      bg_image: o.backgroundImg ? `${assets}/menuOrgAttrsBackgrounds/${o.backgroundImg}` : '',
+      logo: o.logo ? `${assets}/orgLogos/${o.logo}` : '',
+      accent: rgb(d.styling && d.styling.accentBg),
+      layout: d.styling && d.styling.itemDisplayType === 'grid' ? 'grid' : 'list',
+      ...kamiTr(o.address, 'address'), ...sched,
+      phone, instagram: String(o.instagram || '').trim(), tiktok: String(o.tiktok || '').trim(), facebook: String(o.facebook || '').trim()
     },
+    links, pages,
+    slides: (d.slides || []).filter((x) => x && x.img).map((x) => ({ image: `${assets}/menuSlides/${x.img}`, url: String(x.url || ''), ...kamiTr(x.text, 'title') })),
     categories
   };
 }
@@ -907,11 +958,66 @@ async function handleImportUrl(request, env) {
   try { menu = parseKamiQR(jsonAt(html, html.indexOf('{', at))); }
   catch (err) { return json({ error: 'parse_failed', message: 'Не получилось разобрать меню: ' + String(err.message || err).slice(0, 120) }, { status: 422 }); }
   menu.url = u.toString().replace(/\/list$/, '');
+  // Страницы с текстом («Муссовые десерты»): текст лежит в конце html страницы
+  await Promise.all(menu.pages.slice(0, 6).map(async (pg) => {
+    try {
+      const r = await fetch(menu.url + '/page/' + encodeURIComponent(pg.slug), { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 (tut.menu import)', 'accept-language': 'ru' } });
+      if (!r.ok) return;
+      const h = await r.text();
+      pg.text = stripTags(h.slice(h.lastIndexOf('</script>') + 9).replace(/<\/(p|div|li|h\d)>/gi, '\n')).replace(/\n{3,}/g, '\n\n').slice(0, 8000);
+    } catch { /* без текста — кнопку не переносим */ }
+  }));
+  menu.pages = menu.pages.filter((pg) => pg.text);
   return json(menu);
 }
 
+/** Тип картинки по первым байтам: KamiQR часть фото отдаёт как binary/octet-stream */
+function sniffImage(buf) {
+  const b = new Uint8Array(buf.slice(0, 12));
+  if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return 'image/gif';
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
+  return '';
+}
+
 /** Скачиваем фото со старого сервиса: оригиналы бывают 4000×4000 и по несколько МБ —
- *  сразу уменьшаем до 1280 px WebP и кладём рядом лёгкую копию 640 px для карточек. */
+ *  сразу уменьшаем до 1280 px WebP и кладём рядом лёгкую копию 640 px для карточек.
+ *  Две попытки: CDN иногда отвечает ошибкой на первый запрос. */
+async function storeRemoteImage(env, slug, src) {
+  let buf = null, type = '', status = 0;
+  for (let i = 0; i < 2 && !type; i++) {
+    try {
+      const r = await fetch(src, { headers: { 'user-agent': 'Mozilla/5.0 (tut.menu import)' } });
+      status = r.status;
+      if (!r.ok) continue;
+      buf = await r.arrayBuffer();
+      type = sniffImage(buf) || (/^image\//.test(r.headers.get('content-type') || '') ? r.headers.get('content-type').split(';')[0] : '');
+    } catch { /* ещё раз */ }
+  }
+  if (!type) throw new Error(`Фото не скачалось (${status || 'нет ответа'})`);
+  if (buf.byteLength > 30 * 1024 * 1024) throw new Error('Фото больше 30 МБ');
+  const id = crypto.randomUUID();
+  const put = (key, data, ct) => env.BUCKET.put(key, data, { httpMetadata: { contentType: ct, cacheControl: 'public, max-age=31536000, immutable' } });
+  const raw = async () => {
+    const key = `${slug}/${id}.${type.split('/')[1].replace('jpeg', 'jpg')}`;
+    await put(key, buf, type);
+    return `/files/${key}`;
+  };
+  if (!env.IMAGES || type === 'image/gif') return raw();
+  try {
+    const shrink = async (w, q) => (await (await env.IMAGES.input(new Response(buf).body)
+      .transform({ width: w, height: w, fit: 'scale-down' }).output({ format: 'image/webp', quality: q })).response()).arrayBuffer();
+    const key = `${slug}/${id}.webp`;
+    await put(key, await shrink(1280, 82), 'image/webp');
+    try { await put(thumbKey(key), await shrink(THUMB_W, 76), 'image/webp'); } catch (err) { console.warn('thumb', key, String(err)); }
+    return `/files/${key}`;
+  } catch (err) {
+    console.warn('shrink', src, String(err));
+    return raw(); // не смогли уменьшить — сохраняем как есть, лишь бы фото не потерялось
+  }
+}
+
 async function handleImportImage(request, env) {
   const url = new URL(request.url);
   const slug = normId(url.searchParams.get('restaurant'));
@@ -922,25 +1028,174 @@ async function handleImportImage(request, env) {
   let u;
   try { u = new URL(String(body.url || '')); } catch { return json({ error: 'bad_url' }, { status: 400 }); }
   if (u.protocol !== 'https:' || !IMPORT_IMG_HOSTS.test(u.hostname)) return json({ error: 'forbidden_host' }, { status: 403 });
-  const r = await fetch(u.toString());
-  const type = r.headers.get('content-type') || '';
-  if (!r.ok || !/^image\//.test(type)) return json({ error: 'fetch_failed', message: `Фото не скачалось (${r.status})` }, { status: 502 });
-  const buf = await r.arrayBuffer();
-  if (buf.byteLength > 30 * 1024 * 1024) return json({ error: 'too_large' }, { status: 413 });
-  const id = crypto.randomUUID();
-  const put = (key, data, ct) => env.BUCKET.put(key, data, { httpMetadata: { contentType: ct, cacheControl: 'public, max-age=31536000, immutable' } });
-  if (!env.IMAGES) {
-    const ext = (type.split('/')[1] || 'jpg').replace(/[^a-z0-9]/g, '').replace('jpeg', 'jpg');
-    const key = `${slug}/${id}.${ext}`;
-    await put(key, buf, type);
-    return json({ ok: true, url: `/files/${key}` });
+  try { return json({ ok: true, url: await storeRemoteImage(env, slug, u.toString()) }); }
+  catch (err) { return json({ error: 'fetch_failed', message: String(err.message || err) }, { status: 502 }); }
+}
+
+/* ---------- Точная копия меню: POST /admin/api/import-apply?restaurant=slug ----------
+   Тело: { menu (из /import-url), replace: true — заменить всё меню и кнопки главной,
+           design: true — перенести логотип, фон, слоган, контакты, часы и главный экран «как в KamiQR» }
+   Всё пишется на сервере одним заходом, в исходном порядке. Фото сначала ссылаются на старый сервис
+   (меню сразу полное), а /import-photos потом по частям перекладывает их к нам. */
+const IMPORT_SRC = /^https:\/\/([a-z0-9-]+\.)*(kamigroup\.fra1\.cdn\.digitaloceanspaces\.com|kamiqr\.com)\//i;
+async function handleImportApply(request, env) {
+  const url = new URL(request.url);
+  const slug = normId(url.searchParams.get('restaurant'));
+  if (!slug) return json({ error: 'no_restaurant' }, { status: 400 });
+  const auth = await authorize(env, request, slug);
+  if (!auth.ok) return json({ error: auth.error }, { status: auth.status });
+  const body = await request.json().catch(() => null);
+  const m = body && body.menu;
+  if (!m || !Array.isArray(m.categories)) return json({ error: 'bad_menu' }, { status: 400 });
+  const str = (v, n) => String(v ?? '').slice(0, n);
+  const img = (v) => IMPORT_SRC.test(String(v || '')) ? String(v) : '';
+  const tr = (o, pre, n) => [str(o[pre + '_ru'], n), str(o[pre + '_kk'], n), str(o[pre + '_en'], n)];
+  const DB = env.DB;
+  const off = new Set(Array.isArray(body.skip) ? body.skip : []); // разделы, с которых сняли галочку: "ci.si"
+  const run = async (stmts) => { for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80)); };
+
+  if (body.replace) {
+    await DB.batch([
+      DB.prepare('DELETE FROM menu_items WHERE restaurant_id = ?1').bind(slug),
+      DB.prepare('DELETE FROM sections WHERE restaurant_id = ?1').bind(slug),
+      DB.prepare('DELETE FROM categories WHERE restaurant_id = ?1').bind(slug),
+      DB.prepare('DELETE FROM buttons WHERE restaurant_id = ?1').bind(slug),
+      ...(body.design ? [DB.prepare('DELETE FROM promos WHERE restaurant_id = ?1').bind(slug)] : [])
+    ]);
   }
-  const shrink = async (w, q) => (await (await env.IMAGES.input(new Response(buf).body)
-    .transform({ width: w, height: w, fit: 'scale-down' }).output({ format: 'image/webp', quality: q })).response()).arrayBuffer();
-  const key = `${slug}/${id}.webp`;
-  await put(key, await shrink(1280, 82), 'image/webp');
-  try { await put(thumbKey(key), await shrink(THUMB_W, 76), 'image/webp'); } catch (err) { console.warn('thumb', key, String(err)); }
-  return json({ ok: true, url: `/files/${key}` });
+  const base = async (table) => body.replace ? 0 : ((await DB.prepare(`SELECT MAX(sort) s FROM ${table} WHERE restaurant_id = ?1`).bind(slug).first()) || {}).s || 0;
+  let catSort = await base('categories'), secSort = await base('sections');
+
+  // 1) категории (RETURNING id — чтобы привязать к ним разделы)
+  const cats = m.categories.map((c, ci) => ({ c, ci, secs: (c.sections || []).map((s, si) => ({ s, si })).filter(({ si }) => !off.has(ci + '.' + si)) })).filter((x) => x.secs.length);
+  const catRes = await DB.batch(cats.map(({ c }) => DB.prepare(
+    'INSERT INTO categories (restaurant_id, sort, active, image, title_ru, title_kk, title_en) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING id'
+  ).bind(slug, catSort += 10, c.hidden ? 0 : 1, img(c.image), ...tr(c, 'title', 200))));
+  const catIds = catRes.map((r) => r.results[0].id);
+
+  // 2) разделы
+  const secRows = [];
+  cats.forEach(({ secs }, k) => secs.forEach(({ s }) => secRows.push({ s, catId: catIds[k] })));
+  const secIds = [];
+  for (let i = 0; i < secRows.length; i += 80) {
+    const res = await DB.batch(secRows.slice(i, i + 80).map(({ s, catId }) => DB.prepare(
+      'INSERT INTO sections (restaurant_id, category_id, sort, active, title_ru, title_kk, title_en, subtitle_ru, subtitle_kk, subtitle_en) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) RETURNING id'
+    ).bind(slug, catId, secSort += 10, s.hidden ? 0 : 1, ...tr(s, 'title', 200), ...tr(s, 'subtitle', 600))));
+    res.forEach((r) => secIds.push(r.results[0].id));
+  }
+
+  // 3) блюда — в исходном порядке внутри раздела
+  const items = [];
+  secRows.forEach(({ s }, k) => (s.items || []).forEach((it, i) => {
+    const variants = Array.isArray(it.variants) && it.variants.length
+      ? JSON.stringify(it.variants.slice(0, 30).map((v) => ({ label: str(v.label, 80), price: Math.round(Number(v.price) || 0) }))) : '';
+    items.push(DB.prepare(
+      `INSERT INTO menu_items (restaurant_id, section_id, sort, active, image, title_ru, title_kk, title_en, description_ru, description_kk, description_en, price, variants)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`
+    ).bind(slug, secIds[k], (i + 1) * 10, it.off || it.hidden ? 0 : 1, img(it.image), ...tr(it, 'title', 200), ...tr(it, 'description', 2000),
+      Math.round(Number(it.price) || 0), variants));
+  }));
+  await run(items);
+
+  // 4) главный экран: кнопки в том же порядке, что у них — категории плитками, страницы, ссылки
+  let buttons = 0;
+  if (body.design || body.replace) {
+    let bs = body.replace ? 0 : await base('buttons');
+    const rows = [];
+    cats.forEach(({ c }, k) => { if (!c.hidden) rows.push(['menu', 'primary', ...tr(c, 'title', 120), String(catIds[k])]); });
+    for (const pg of m.pages || []) rows.push(['text', 'wide', ...tr(pg, 'title', 120), str(pg.text, 8000)]);
+    let group = '';
+    for (const l of m.links || []) {
+      const u = String(l.url || '').trim();
+      // Подпись группы («Как доехать:») — отдельной строкой над её ссылками, как у них
+      const g = String(l.group_ru || l.group_kk || '').trim();
+      if (g && g !== group) rows.push(['label', 'text', ...tr(l, 'group', 120).map((x) => x.trim()), '']);
+      group = g;
+      if (/^(https?:|tel:|mailto:)/i.test(u)) rows.push([/^tel:/i.test(u) ? 'tel' : 'link', 'wide', ...tr(l, 'title', 120), u]);
+    }
+    await run(rows.map((r) => DB.prepare(
+      'INSERT INTO buttons (restaurant_id, sort, active, type, style, title_ru, title_kk, title_en, url) VALUES (?1, ?2, 1, ?3, ?4, ?5, ?6, ?7, ?8)'
+    ).bind(slug, bs += 10, ...r)));
+    buttons = rows.length;
+  }
+
+  // 5) оформление и контакты
+  if (body.design) {
+    const i = m.info || {};
+    // Контакты живут в design.info (отдельной колонки нет): адрес, режим работы, телефон, соцсети
+    const row = await DB.prepare('SELECT design FROM restaurants WHERE slug = ?1').bind(slug).first() || {};
+    let design = {};
+    try { design = JSON.parse(row.design || '{}') || {}; } catch {}
+    const info = design.info && typeof design.info === 'object' ? design.info : {};
+    design.welcomeStyle = 'kami';
+    for (const k of ['address_ru', 'address_kk', 'address_en', 'schedule_ru', 'schedule_kk', 'schedule_en', 'phone', 'instagram', 'tiktok', 'facebook']) if (i[k]) info[k] = str(i[k], 300);
+    design.info = info;
+    const logo = img(i.logo), bg = img(i.bg_image);
+    const set = { theme: 'modern', tagline_ru: str(i.tagline_ru, 300), tagline_kk: str(i.tagline_kk, 300), tagline_en: str(i.tagline_en, 300),
+      whatsapp: str(i.whatsapp, 20), hours_from: str(i.hours_from, 5), hours_to: str(i.hours_to, 5),
+      design: JSON.stringify(design) };
+    if (logo) { set.logo_welcome = logo; set.logo_header = logo; }
+    if (bg) { set.bg_image = bg; set.bg_video = ''; }
+    if (/^#[0-9a-f]{6}$/i.test(i.accent || '') && !/^#(f{6}|0{6})$/i.test(i.accent)) set.accent_color = i.accent;
+    if (i.layout) set.item_layout = i.layout;
+    if (body.name && m.name) set.name = str(m.name, 120);
+    const cols = Object.keys(set);
+    await DB.prepare(`UPDATE restaurants SET ${cols.map((c, k) => `${c} = ?${k + 2}`).join(', ')} WHERE slug = ?1`).bind(slug, ...cols.map((c) => set[c])).run();
+    // баннеры-слайды → акции (картинкой)
+    let ps = 0;
+    await run((m.slides || []).filter((x) => img(x.image)).map((x) => DB.prepare(
+      'INSERT INTO promos (restaurant_id, sort, active, image, title_ru, title_kk, title_en) VALUES (?1, ?2, 1, ?3, ?4, ?5, ?6)'
+    ).bind(slug, ps += 10, img(x.image), ...tr(x, 'title', 200))));
+  }
+  const left = await importPhotosLeft(env, slug);
+  return json({ ok: true, categories: catIds.length, sections: secIds.length, items: items.length, buttons, photos: left.total });
+}
+
+/** Где ещё лежат ссылки на фото старого сервиса */
+const IMPORT_PHOTO_COLS = [['menu_items', 'image', 'id'], ['categories', 'image', 'id'], ['promos', 'image', 'id'],
+  ['restaurants', 'logo_welcome', 'slug'], ['restaurants', 'logo_header', 'slug'], ['restaurants', 'bg_image', 'slug']];
+async function importPhotosLeft(env, slug, limit = 0) {
+  const like = "(%c LIKE 'https://kamigroup.%' OR %c LIKE 'https://%kamiqr.com/%')";
+  const rows = [];
+  let total = 0;
+  for (const [t, c, k] of IMPORT_PHOTO_COLS) {
+    const where = `${t === 'restaurants' ? 'slug' : 'restaurant_id'} = ?1 AND ${like.replace(/%c/g, c)}`;
+    total += ((await env.DB.prepare(`SELECT COUNT(*) n FROM ${t} WHERE ${where}`).bind(slug).first()) || {}).n || 0;
+    if (limit && rows.length < limit) {
+      const r = await env.DB.prepare(`SELECT ${k} AS key, ${c} AS src FROM ${t} WHERE ${where} ORDER BY ${k} LIMIT ?2`).bind(slug, limit - rows.length).all();
+      r.results.forEach((x) => rows.push({ t, c, k, key: x.key, src: x.src }));
+    }
+  }
+  return { total, rows };
+}
+
+/* POST /admin/api/import-photos?restaurant=slug { skip: [src…] } — перекладывает к нам следующую
+   порцию фото (до 6 за раз, параллельно). Одинаковые ссылки (логотип в шапке и на главной) — один файл. */
+async function handleImportPhotos(request, env) {
+  const url = new URL(request.url);
+  const slug = normId(url.searchParams.get('restaurant'));
+  if (!slug) return json({ error: 'no_restaurant' }, { status: 400 });
+  const auth = await authorize(env, request, slug);
+  if (!auth.ok) return json({ error: auth.error }, { status: auth.status });
+  const body = await request.json().catch(() => ({}));
+  if (body.countOnly) return json({ ok: true, left: (await importPhotosLeft(env, slug)).total });
+  const skip = new Set(Array.isArray(body.skip) ? body.skip.map(String) : []);
+  const { rows } = await importPhotosLeft(env, slug, 6 + skip.size);
+  const todo = rows.filter((r) => !skip.has(r.src)).slice(0, 6);
+  const bySrc = new Map();
+  todo.forEach((r) => { if (!bySrc.has(r.src)) bySrc.set(r.src, []); bySrc.get(r.src).push(r); });
+  const failed = [];
+  await Promise.all([...bySrc].map(async ([src, list]) => {
+    try {
+      const local = await storeRemoteImage(env, slug, src);
+      // меняем ссылку везде, где стоит эта же картинка
+      for (const [t, c] of IMPORT_PHOTO_COLS) {
+        await env.DB.prepare(`UPDATE ${t} SET ${c} = ?2 WHERE ${t === 'restaurants' ? 'slug' : 'restaurant_id'} = ?1 AND ${c} = ?3`).bind(slug, local, src).run();
+      }
+    } catch (err) { failed.push({ src, error: String(err.message || err) }); }
+  }));
+  const left = await importPhotosLeft(env, slug);
+  return json({ ok: true, done: bySrc.size - failed.length, failed, left: left.total });
 }
 
 const IMPORT_MAX_IMAGE = 6 * 1024 * 1024;
@@ -1484,6 +1739,9 @@ async function handleDemoMenu(request, env, slug) {
   }
   return json(data, { headers: { 'cache-control': 'no-store' } });
 }
+
+/** Контакты заведения для главного экрана (design.info) */
+const INFO_KEYS = ['address_ru', 'address_kk', 'address_en', 'schedule_ru', 'schedule_kk', 'schedule_en', 'phone', 'instagram', 'tiktok', 'facebook'];
 
 /** Дизайн и блоки из конструктора: только известные ключи и короткие значения */
 function cleanDesign(body) {
@@ -2088,7 +2346,7 @@ async function tgFlags(env) {
 /* ---------- что разрешено ролям ---------- */
 // owner и senior — всё (senior не трогает владельцев); manager — меню, фото, акции, бизнес-ланч, статистика (без настроек и команды);
 // stop — только включать/выключать блюда (кухня, бар)
-const MANAGER_SECTIONS = new Set(['categories', 'sections', 'menu-items', 'badges', 'promos', 'upload', 'import-menu', 'ar-cutout', 'hits', 'import-url', 'import-image']);
+const MANAGER_SECTIONS = new Set(['categories', 'sections', 'menu-items', 'badges', 'promos', 'upload', 'import-menu', 'ar-cutout', 'hits', 'import-url', 'import-image', 'import-apply', 'import-photos']);
 
 async function handleCabinetApi(request, env, p) {
   const method = request.method;
@@ -2291,6 +2549,8 @@ async function handleCabinetApi(request, env, p) {
   if (sub === '/ar-cutout' && method === 'POST') return handleArCutout(req2, env);
   if (sub === '/import-url' && method === 'POST') return (await tooMany(request, 'cab-import-url', 30, 3600)) ? slowDown() : handleImportUrl(req2, env);
   if (sub === '/import-image' && method === 'POST') return handleImportImage(req2, env);
+  if (sub === '/import-apply' && method === 'POST') return (await tooMany(request, 'cab-import-apply', 20, 3600)) ? slowDown() : handleImportApply(req2, env);
+  if (sub === '/import-photos' && method === 'POST') return handleImportPhotos(req2, env);
   return handleAdminApi(req2, env, segments);
 }
 
@@ -2368,6 +2628,8 @@ const handler = {
       if (p === '/admin/api/ar-cutout' && method === 'POST') return await handleArCutout(request, env);
       if (p === '/admin/api/import-url' && method === 'POST') return await handleImportUrl(request, env);
       if (p === '/admin/api/import-image' && method === 'POST') return await handleImportImage(request, env);
+      if (p === '/admin/api/import-apply' && method === 'POST') return await handleImportApply(request, env);
+      if (p === '/admin/api/import-photos' && method === 'POST') return await handleImportPhotos(request, env);
       if (p.startsWith('/ar/') && (method === 'GET' || method === 'HEAD')) return await handleArGlb(request, env, ctx, p.slice(4));
       if (p === '/admin/api/tg' || p.startsWith('/admin/api/tg/')) {
         return await handleTgApi(request, env, p.split('/')[4] || '');

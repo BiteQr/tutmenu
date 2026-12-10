@@ -85,12 +85,14 @@
     const url = String(b.url ?? '').trim();
     switch (b.type) {
       case 'menu': return '#/menu';
+      case 'text': return '#';
       case 'tel': return 'tel:' + url.replace(/^tel:/i, '').replace(/[^\d+]/g, '');
       default: return safeUrl(url) || '#';
     }
   }
 
   function renderButtons(buttons) {
+    buttons = buttons.filter((b) => b.type !== 'label'); // подписи групп — только в виде «как KamiQR»
     // Если «половинчатых» кнопок нечётное число — последняя растягивается на всю ширину
     const half = buttons.filter((b) => !['primary', 'wide', 'text'].includes(b.style));
     const lastHalf = half.length % 2 ? half[half.length - 1] : null;
@@ -102,7 +104,8 @@
         `class="wbtn wbtn--${style}"`,
         `href="${esc(hrefOf(b))}"`,
         external ? 'target="_blank" rel="noopener"' : '',
-        b.type === 'menu' && b.url ? `data-open-cat="${esc(b.url)}"` : ''
+        b.type === 'menu' && b.url ? `data-open-cat="${esc(b.url)}"` : '',
+        b.type === 'text' ? `data-text-btn="${esc(b.id)}"` : ''
       ].join(' ');
       return `<a ${attrs}>${esc(I18n.f(b, 'title'))}</a>`;
     }).join('');
@@ -166,19 +169,130 @@
     $('.welcome__tagline', center).insertAdjacentElement('afterend', el);
   }
 
+  /* ---------- Вид «как KamiQR»: фото сверху, логотип в углу, название слева,
+     категории плитками с фото, страницы и ссылки строками, внизу адрес / часы / контакты ---------- */
+  const ICON = {
+    link: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
+    page: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
+    tel: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    card: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M14 10h4M14 13h3"/></svg>',
+    info: '<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M12 10.5v6M12 7.2v.1" stroke="var(--kami-card, #fff)" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    insta: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg>',
+    wa: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.1.1.7-.1 1.3z"/></svg>',
+    tiktok: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16.5 3c.3 2.2 1.6 3.6 3.8 3.8v3a7 7 0 0 1-3.8-1.2v6.2A5.8 5.8 0 1 1 10.7 9v3.1a2.8 2.8 0 1 0 2.8 2.8V3z"/></svg>'
+  };
+  const KAMI_T = {
+    ru: { address: 'Адрес заведения', hours: 'Режим работы', contacts: 'Контакты' },
+    kk: { address: 'Мекенжай', hours: 'Жұмыс уақыты', contacts: 'Байланыс' },
+    en: { address: 'Address', hours: 'Opening hours', contacts: 'Contacts' }
+  };
+
+  function renderKami(data) {
+    let box = $('.kami', root);
+    const s = data.settings;
+    if (document.documentElement.dataset.welcome !== 'kami') { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.className = 'kami'; root.appendChild(box); }
+    const L = I18n.lang, T = KAMI_T[L] || KAMI_T.ru;
+    const info = (s.design && s.design.info) || {};
+    const loc = (k) => info[k + '_' + L] || info[k + '_ru'] || info[k + '_kk'] || '';
+    const cats = new Map((data.categories || []).map((c) => [String(c.id), c]));
+    const tiles = [], cards = [];
+    let rows = null, prev = '';
+    const push = (html, type) => {
+      // Новая карточка: перед подписью группы и когда страницы сменяются ссылками — как у них
+      if (!rows || type === 'label' || (prev === 'text' && type !== 'text')) { rows = []; cards.push(rows); }
+      rows.push(html); prev = type;
+    };
+    data.buttons.forEach((b) => {
+      if (b.type === 'menu') {
+        const c = cats.get(String(b.url)) || null;
+        const img = c && (c.thumb || c.image);
+        tiles.push(`<a class="kami__tile" href="#/menu" ${b.url ? `data-open-cat="${esc(b.url)}"` : ''}>
+          ${img ? `<img src="${esc(safeUrl(img))}" alt="" loading="lazy">` : ''}<span>${esc(I18n.f(b, 'title'))}</span></a>`);
+        return;
+      }
+      if (b.type === 'label') { push(`<p class="kami__label">${esc(I18n.f(b, 'title'))}</p>`, 'label'); return; }
+      const external = b.type === 'link' && /^https?:/i.test(b.url || '');
+      push(`<a class="kami__row" href="${esc(hrefOf(b))}" ${external ? 'target="_blank" rel="noopener"' : ''} ${b.type === 'text' ? `data-text-btn="${esc(b.id)}"` : ''}>
+        <i>${b.type === 'tel' ? ICON.tel : b.type === 'text' ? ICON.page : ICON.link}</i><span>${esc(I18n.f(b, 'title'))}</span><b>${ICON.arrow}</b></a>`, b.type);
+    });
+    // Плиток нет (кнопки ещё не настроены) — показываем сами категории меню
+    if (!tiles.length) (data.categories || []).forEach((c) => tiles.push(`<a class="kami__tile" href="#/menu" data-open-cat="${esc(c.id)}">
+      ${c.thumb || c.image ? `<img src="${esc(safeUrl(c.thumb || c.image))}" alt="" loading="lazy">` : ''}<span>${esc(I18n.f(c, 'title'))}</span></a>`));
+    const phone = String(info.phone || '').replace(/[^\d+]/g, '');
+    const wa = String(s.whatsapp || '').replace(/\D/g, '');
+    const sched = loc('schedule') || (s.hoursFrom && s.hoursTo ? `${s.hoursFrom} – ${s.hoursTo}` : '');
+    const infoRows = [
+      loc('address') && `<div class="kami__info"><i>${ICON.pin}</i><div><b>${T.address}</b><span>${esc(loc('address'))}</span></div></div>`,
+      sched && `<div class="kami__info"><i>${ICON.clock}</i><div><b>${T.hours}</b><span>${esc(sched)}</span></div></div>`,
+      phone && `<a class="kami__info" href="tel:${esc(phone)}"><i>${ICON.card}</i><div><b>${T.contacts}</b><span>${esc(info.phone)}</span></div></a>`
+    ].filter(Boolean);
+    const social = [
+      info.instagram && `<a class="kami__chip" href="${esc(safeUrl(info.instagram))}" target="_blank" rel="noopener"><i>${ICON.insta}</i>Instagram</a>`,
+      wa && `<a class="kami__chip" href="https://wa.me/${wa}" target="_blank" rel="noopener"><i>${ICON.wa}</i>WhatsApp</a>`,
+      info.tiktok && `<a class="kami__chip" href="${esc(safeUrl(info.tiktok))}" target="_blank" rel="noopener"><i>${ICON.tiktok}</i>TikTok</a>`
+    ].filter(Boolean);
+    const logo = s.logoWelcome || s.logoHeader || s.logo;
+    const tagline = I18n.f(s, 'tagline');
+    const closed = !isOpenNow(s.hoursFrom, s.hoursTo);
+    box.innerHTML = `
+      <div class="kami__hero">${s.bgImage ? `<img src="${esc(safeUrl(s.bgImage))}" alt="">` : ''}
+        ${logo ? `<div class="kami__logo"><img src="${esc(safeUrl(logo))}" alt="${esc(s.name || '')}"></div>` : ''}
+        ${I18n.langs.length > 1 ? `<div class="kami__langs">${I18n.langs.map((l) => `<button type="button" data-lang="${l}" class="${l === L ? 'is-active' : ''}">${esc(I18n.SHORT[l] || l.toUpperCase())}</button>`).join('')}</div>` : ''}
+      </div>
+      <div class="kami__head">
+        <div><h1>${esc(s.name || '')}</h1>${tagline ? `<p>${esc(tagline)}</p>` : ''}
+          ${closed ? `<p class="kami__closed">${esc(I18n.t('closedNow').replace('{from}', s.hoursFrom).replace('{to}', s.hoursTo))}</p>` : ''}</div>
+        ${infoRows.length ? `<button type="button" class="kami__i" data-kami-info aria-label="${T.contacts}">${ICON.info}</button>` : ''}
+      </div>
+      ${tiles.length ? `<section class="kami__card kami__tiles">${tiles.join('')}</section>` : ''}
+      ${cards.map((r) => `<section class="kami__card kami__rows">${r.join('')}</section>`).join('')}
+      ${infoRows.length || social.length ? `<section class="kami__card kami__about" id="kamiInfo">${infoRows.join('')}${social.length ? `<div class="kami__chips">${social.join('')}</div>` : ''}</section>` : ''}`;
+  }
+
+  /** Кнопка-страница с текстом (например «Муссовые десерты»: как хранить, состав) */
+  function openTextPage(b) {
+    const el = document.createElement('div');
+    el.className = 'notice-overlay text-page';
+    el.innerHTML = `<div class="overlay__panel"><div class="promo-full__body">
+      <h2 class="promo-full__title">${esc(I18n.f(b, 'title'))}</h2>
+      <p class="promo-full__desc">${esc(b.url || '')}</p>
+      <button type="button" class="notice-overlay__btn" data-close>OK</button></div></div>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('is-open'));
+    lockScroll('textpage', true);
+    const close = () => { el.remove(); lockScroll('textpage', false); };
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) close(); });
+  }
+
+  let lastData = null;
   function render(data) {
+    lastData = data;
     const s = data.settings;
     renderBackground(s);
     renderLogo(s);
     renderLangs();
     renderHours(s);
     renderButtons(data.buttons);
+    renderKami(data);
   }
 
   // Делегирование событий
   root.addEventListener('click', (e) => {
     const langBtn = e.target.closest('[data-lang]');
     if (langBtn) { I18n.set(langBtn.dataset.lang); return; }
+
+    const textBtn = e.target.closest('[data-text-btn]');
+    if (textBtn && lastData) {
+      e.preventDefault();
+      const b = lastData.buttons.find((x) => String(x.id) === textBtn.dataset.textBtn);
+      if (b) openTextPage(b);
+      return;
+    }
+    if (e.target.closest('[data-kami-info]')) { const i = $('#kamiInfo', root); if (i) i.scrollIntoView({ behavior: 'smooth' }); return; }
 
     const catLink = e.target.closest('[data-open-cat]');
     if (catLink) App.pendingCategory = catLink.dataset.openCat; // меню откроется на этой категории

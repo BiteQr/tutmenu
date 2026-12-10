@@ -60,7 +60,12 @@
     // Новый движок тем (дизайн из конструктора): цвета, шрифты, форма, стиль категорий и карточек
     let design = s.design;
     if (typeof design === 'string') { try { design = JSON.parse(design); } catch { design = null; } }
-    if (design && typeof design === 'object' && window.TMThemes) {
+    // Вид главного экрана можно выбрать и без конструктора тем (как у Типа Граф / как в KamiQR):
+    // тогда остаётся прежнее оформление, меняется только первый экран
+    const W = window.TMThemes && window.TMThemes.WELCOMES;
+    document.documentElement.dataset.welcome = design && W && W[design.welcomeStyle] ? design.welcomeStyle : 'classic';
+    const hasTheme = design && typeof design === 'object' && (design.theme || design.style || design.palette || design.fonts);
+    if (hasTheme && window.TMThemes) {
       const r = window.TMThemes.apply(design);
       s.itemLayout = r.layout;
       document.documentElement.dataset.welcomeBg = design.welcomeBg === 'color' ? 'color' : 'photo';
