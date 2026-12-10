@@ -371,6 +371,118 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;}
 .cab-bill span{flex:1;min-width:200px;}
 .cab-bill--red{background:#fde7e7;color:#8c1d18;}
 .cab-bill .btn{background:#1c1c1e;color:#fff;text-decoration:none;}
+
+/* ---------- настройки: группы, умные поля ---------- */
+.sgroup{border:1px solid var(--line);border-radius:14px;margin-bottom:10px;background:var(--panel);overflow:hidden;}
+.sgroup>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.sgroup>summary::-webkit-details-marker{display:none;}
+.sgroup__ico{width:38px;height:38px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:19px;flex:none;}
+.sgroup__t{flex:1;min-width:0;display:flex;flex-direction:column;}
+.sgroup__t b{font-size:15px;}
+.sgroup__t small{font-size:12.5px;color:var(--muted);}
+.sgroup__arr{width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:-4px 6px 0 0;transition:transform .2s;}
+.sgroup[open] .sgroup__arr{transform:rotate(-135deg);margin-top:4px;}
+.sgroup__body{padding:4px 14px 6px;border-top:1px solid var(--line);padding-top:14px;}
+.savebar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:flex-end;gap:12px;margin:14px -20px -20px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);}
+.savebar__hint{display:none;font-size:13px;color:#c2410c;font-weight:600;margin-right:auto;}
+form.is-dirty .savebar__hint{display:block;}
+.savebar .btn{height:46px;padding:0 26px;font-size:15px;}
+.chips{display:flex;flex-wrap:wrap;gap:8px;}
+.chip{min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:600;color:var(--text);}
+.chip.is-on{background:var(--dark);border-color:var(--dark);color:var(--on-dark);}
+.wpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
+.wpick__item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:8px 8px 10px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);text-align:left;}
+.wpick__item.is-on{border-color:var(--dark);box-shadow:0 0 0 2px var(--dark) inset;}
+.wpick__item b{font-size:14px;margin-top:6px;}
+.wpick__item small{font-size:12px;color:var(--muted);line-height:1.3;}
+.wpick__mock{position:relative;display:block;width:100%;aspect-ratio:9/12;border-radius:9px;background:#f1f1f4;overflow:hidden;}
+.wm{position:absolute;display:block;}
+.wm--photo{inset:0;background:linear-gradient(160deg,#8a6a52,#3e2c22);}
+.wm--photo-half{left:0;right:0;top:0;height:58%;background:linear-gradient(160deg,#8a6a52,#3e2c22);}
+.wm--photo-top{left:0;right:0;top:0;height:34%;background:linear-gradient(160deg,#8a6a52,#3e2c22);}
+.wm--logo-c{left:38%;right:38%;top:34%;aspect-ratio:1;border-radius:50%;background:#fff;}
+.wm--btns{left:12%;right:12%;bottom:9%;height:22%;background:repeating-linear-gradient(#fff 0 40%,transparent 40% 60%);border-radius:4px;opacity:.9;}
+.wm--title{left:9%;width:55%;top:40%;height:8%;background:#fff;border-radius:3px;}
+.wm--dots{left:6%;right:6%;top:53%;height:11%;background:#fff;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.15);}
+.wm--cards2{left:6%;right:6%;top:69%;bottom:4%;background:linear-gradient(90deg,#c79a6b 0 48%,transparent 48% 52%,#b0583f 52%);border-radius:6px;}
+.wm--logo-sq{left:8%;top:6%;width:18%;aspect-ratio:1;background:#fff;border-radius:3px;}
+.wm--tiles{left:7%;right:7%;top:46%;bottom:8%;background:repeating-linear-gradient(#6b4a3a 0 28%,transparent 28% 36%);border-radius:4px;}
+.wm--circle{left:36%;right:36%;top:12%;aspect-ratio:1;border-radius:50%;background:#2b2b2e;}
+.wm--list{left:10%;right:10%;top:48%;bottom:8%;background:repeating-linear-gradient(#2b2b2e 0 22%,transparent 22% 32%);border-radius:4px;opacity:.85;}
+.wm--circle-mid{left:38%;right:38%;top:24%;aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #f1f1f4;}
+.wm--list-low{left:10%;right:10%;top:58%;bottom:8%;background:repeating-linear-gradient(#2b2b2e 0 24%,transparent 24% 36%);border-radius:4px;opacity:.85;}
+.wm--sheet{left:5%;right:5%;bottom:4%;height:42%;background:#fff;border-radius:8px;}
+.wm--big{left:9%;right:20%;top:55%;height:18%;background:repeating-linear-gradient(#fff 0 40%,transparent 40% 60%);}
+.wm--color{inset:0;background:#4d1d15;}
+.colorf{display:flex;align-items:center;gap:8px;}
+.colorf__well{position:relative;flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--c) ;overflow:hidden;cursor:pointer;background-image:linear-gradient(45deg,#ddd 25%,transparent 25%,transparent 75%,#ddd 75%),linear-gradient(45deg,#ddd 25%,transparent 25%,transparent 75%,#ddd 75%);background-size:10px 10px;background-position:0 0,5px 5px;}
+.colorf__well::after{content:'';position:absolute;inset:0;background:var(--c);}
+.colorf__well input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;}
+.colorf input[type=text]{flex:1;font-family:ui-monospace,monospace;}
+.colorf__clear{width:36px;height:36px;border-radius:10px;background:var(--bg);color:var(--muted);flex:none;}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.swatches button{width:30px;height:30px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);}
+.rangef{width:100%;accent-color:var(--dark);height:30px;}
+.field label output{color:var(--text);font-weight:700;}
+.timef{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:15px;}
+/* превью фона меню */
+.bgprev{position:relative;height:210px;border-radius:14px;overflow:hidden;margin-bottom:14px;background:var(--pc,#fff);border:1px solid var(--line);padding:16px 14px;isolation:isolate;}
+.bgprev__bg{position:absolute;inset:0;z-index:-1;background-image:var(--pi,none);background-size:cover;background-position:center;}
+.bgprev__bg::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,var(--pd,0));}
+.bgprev[data-mode="tile"] .bgprev__bg{background-size:110px auto;background-repeat:repeat;}
+.bgprev[data-mode="top"] .bgprev__bg{bottom:45%;-webkit-mask-image:linear-gradient(#000 50%,transparent);mask-image:linear-gradient(#000 50%,transparent);}
+.bgprev[data-mode="color"] .bgprev__bg{display:none;}
+.bgprev__head{display:inline-block;font-weight:800;font-size:18px;padding:3px 10px;border-radius:9px;background:rgba(255,255,255,.88);margin-bottom:10px;}
+.bgprev__card{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.95);border-radius:12px;padding:8px;margin-bottom:8px;box-shadow:0 6px 18px -12px rgba(0,0,0,.5);}
+.bgprev__card i{width:46px;height:46px;border-radius:9px;background:linear-gradient(135deg,#e7c9a0,#b77b52);flex:none;}
+.bgprev__card span{display:flex;flex-direction:column;font-size:13px;}
+.bgprev__card small{color:var(--muted);}
+/* ---------- телефон: нижняя панель и шторка «Ещё» ---------- */
+.mnav{display:none;}
+.topbar__more{display:none;}
+.msheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);opacity:0;transition:opacity .2s;display:flex;align-items:flex-end;}
+.msheet.is-open{opacity:1;}
+.msheet__panel{width:100%;max-height:85vh;overflow-y:auto;background:var(--panel);border-radius:22px 22px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(30px);transition:transform .25s cubic-bezier(.2,.8,.2,1);}
+.msheet.is-open .msheet__panel{transform:none;}
+.msheet__grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px;}
+.msheet h3{font-size:16px;margin:0 4px 12px;}
+.msheet__grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.msheet__grid button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:14px;background:var(--bg);font-size:13px;font-weight:600;}
+.msheet__grid button i{font-style:normal;font-size:24px;}
+.msheet__grid button.is-on{background:var(--dark);color:var(--on-dark);}
+@media (max-width:760px){
+  .tabs{display:none;}
+  .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom));}
+  .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));}
+  .mnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:12px;font-size:11px;font-weight:600;color:var(--muted);min-width:0;}
+  .mnav button i{font-style:normal;font-size:21px;line-height:1.2;filter:grayscale(.6);opacity:.8;}
+  .mnav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .mnav button.is-on{color:var(--text);}
+  .mnav button.is-on i{filter:none;opacity:1;}
+  .topbar{flex-wrap:nowrap;gap:8px;}
+  .topbar .rselect{flex:1;max-width:none;height:42px;font-size:16px;}
+  .topbar__more{display:block;flex:none;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);font-size:20px;font-weight:800;line-height:1;}
+  .topbar #importBtn,.topbar #addRestaurantBtn,.topbar #meEmail,.topbar .spacer{display:none;}
+  .topbar.is-open{flex-wrap:wrap;}
+  .topbar.is-open #importBtn,.topbar.is-open #addRestaurantBtn:not([hidden]),.topbar.is-open #meEmail{display:inline-flex;align-items:center;}
+  .field input[type=text],.field input[type=number],.field input[type=url],.field textarea,.field select,.timef{font-size:16px;padding:12px;}
+  .btn{height:42px;}
+  .btn-sm{height:36px;}
+  .row-card{flex-wrap:nowrap;padding:8px 10px;gap:10px;}
+  .row-card .row-actions{flex-basis:auto;}
+  .row-card [id^="edit_"]{display:none;}
+  .row-card .btn-danger{width:36px;padding:0;font-size:0;}
+  .row-card .btn-danger::before{content:'🗑';font-size:15px;}
+  .row-thumb{width:52px;height:52px;}
+  .row-title{font-size:15px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+  .overlay{align-items:flex-end !important;padding:0 !important;}
+  .modal{max-width:none !important;border-radius:20px 20px 0 0 !important;max-height:94vh !important;padding:18px 16px 0 !important;}
+  .modal .form-actions{position:sticky;bottom:0;background:#fff;margin:10px -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);}
+  .modal .form-actions .btn{flex:1;height:48px;font-size:15px;}
+  .savebar{margin:14px -16px -16px;bottom:calc(64px + env(safe-area-inset-bottom));}
+  .panel{border-radius:14px;}
+  .wpick{grid-template-columns:repeat(2,1fr);}
+}
 </style>
 </head>
 <body>
@@ -382,6 +494,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;}
 <div id="app" hidden>
   <header class="topbar">
     <h1>🍽 Админка</h1>
+    <button type="button" class="topbar__more" id="topMore" aria-label="Ещё действия">⋯</button>
     <select id="restaurantSelect" class="rselect" hidden></select>
     <span id="restaurantName" class="email" hidden></span>
     <div class="spacer"></div>
@@ -393,6 +506,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;}
   <nav class="tabs" id="tabs"></nav>
 
   <div class="wrap" id="content"></div>
+  <nav class="mnav" id="mnav" aria-label="Разделы админки"></nav>
 </div>
 
 <div id="modalRoot"></div>
@@ -736,7 +850,46 @@ function renderTabs() {
   });
   const act = nav.querySelector('.tab.active');
   if (act && act.scrollIntoView) act.scrollIntoView({ inline: 'center', block: 'nearest' });
+  renderMobileNav(tabs.filter(([k]) => k !== '|'));
 }
+
+/* ---------- Телефон: нижняя панель с главными разделами + «Ещё» со всеми разделами плитками ---------- */
+const MNAV_FAV = ['menuItems', 'sections', 'settings', 'stats', 'stop', 'start'];
+function renderMobileNav(tabs) {
+  const el = document.getElementById('mnav');
+  if (!el) return;
+  const split = (label) => { const m = String(label).match(/^(\S+)\s+(.*)$/); return m ? [m[1], m[2]] : ['•', label]; };
+  const fav = MNAV_FAV.map((k) => tabs.find(([key]) => key === k)).filter(Boolean);
+  tabs.forEach((t) => { if (fav.length < 4 && !fav.includes(t)) fav.push(t); });
+  const main = fav.slice(0, 4);
+  const inMore = !main.some(([k]) => k === state.tab);
+  el.innerHTML = main.map(([key, label]) => { const [ic, tx] = split(label); return `<button type="button" class="${state.tab === key ? 'is-on' : ''}" data-mtab="${key}"><i>${ic}</i><span>${esc(tx)}</span></button>`; }).join('')
+    + `<button type="button" class="${inMore ? 'is-on' : ''}" data-mmore><i>☰</i><span>${inMore ? esc(split((tabs.find(([k]) => k === state.tab) || ['', 'Ещё'])[1])[1]) : 'Ещё'}</span></button>`;
+  const go = (key) => { state.tab = key; closeSheet(); renderTabs(); renderTab(); window.scrollTo(0, 0); };
+  el.querySelectorAll('[data-mtab]').forEach((b) => { b.onclick = () => go(b.dataset.mtab); });
+  el.querySelector('[data-mmore]').onclick = () => {
+    openSheet(`<div class="msheet__grid">${tabs.map(([key, label]) => { const [ic, tx] = split(label); return `<button type="button" class="${state.tab === key ? 'is-on' : ''}" data-stab="${key}"><i>${ic}</i><span>${esc(tx)}</span></button>`; }).join('')}</div>`, 'Разделы');
+    document.querySelectorAll('[data-stab]').forEach((b) => { b.onclick = () => go(b.dataset.stab); });
+  };
+}
+function openSheet(html, title) {
+  closeSheet();
+  const d = document.createElement('div');
+  d.className = 'msheet'; d.id = 'msheet';
+  d.innerHTML = `<div class="msheet__panel"><div class="msheet__grab"></div>${title ? `<h3>${esc(title)}</h3>` : ''}${html}</div>`;
+  d.onclick = (e) => { if (e.target === d) closeSheet(); };
+  document.body.appendChild(d);
+  requestAnimationFrame(() => d.classList.add('is-open'));
+}
+function closeSheet() { const d = document.getElementById('msheet'); if (d) d.remove(); }
+
+/* Строка списка целиком открывает редактирование (на телефоне кнопка «Изменить» спрятана) */
+document.addEventListener('click', (e) => {
+  const row = e.target.closest('.row-card');
+  if (!row || e.target.closest('button, a, input, label, select, .drag-handle, .mini-toggle')) return;
+  const edit = row.querySelector('[id^="edit_"]');
+  if (edit) edit.click();
+});
 
 function renderTab() {
   const c = document.getElementById('content');
@@ -904,16 +1057,76 @@ function fieldHTML(field, value) {
   if (field.type === 'video') {
     return `<div class="field"><label>${esc(field.label)}</label>${uploaderHTML(field.key, v, 'video')}</div>`;
   }
+  // Вид главного экрана — карточки с мини-макетом, нажал и выбрал
+  if (field.type === 'welcome') {
+    return `<div class="field"><label>${esc(field.label)}</label><input type="hidden" id="f_${field.key}" value="${esc(v)}">
+      <div class="wpick" data-pick="${field.key}">${WELCOME_PICK.map(([id, name, note, mock]) => `
+        <button type="button" class="wpick__item${id === v ? ' is-on' : ''}" data-val="${id}" aria-pressed="${id === v}">
+          <span class="wpick__mock">${mock}</span><b>${esc(name)}</b><small>${esc(note)}</small></button>`).join('')}</div></div>`;
+  }
+  // Варианты кнопками вместо выпадающего списка — удобнее пальцем
+  if (field.type === 'chips') {
+    const cur = v || (field.options[0] && field.options[0][0]);
+    return `<div class="field"><label>${esc(field.label)}</label><input type="hidden" id="f_${field.key}" value="${esc(cur)}">
+      <div class="chips" data-pick="${field.key}">${field.options.map(([val, l]) => `<button type="button" class="chip${val === cur ? ' is-on' : ''}" data-val="${esc(val)}">${esc(l)}</button>`).join('')}</div></div>`;
+  }
+  if (field.type === 'color') {
+    const ok = /^#[0-9a-f]{6}$/i.test(v);
+    return `<div class="field"><label>${esc(field.label)}</label>
+      <div class="colorf" data-color="${field.key}">
+        <label class="colorf__well" style="--c:${ok ? esc(v) : 'transparent'}"><input type="color" value="${ok ? esc(v) : '#ffffff'}" aria-label="Выбрать цвет"></label>
+        <input type="text" id="f_${field.key}" value="${esc(v)}" placeholder="#rrggbb — пусто: по умолчанию" maxlength="7" autocapitalize="off" spellcheck="false">
+        ${v ? '<button type="button" class="colorf__clear" aria-label="Сбросить">✕</button>' : ''}
+      </div>
+      <div class="swatches">${COLOR_SWATCHES.map((c) => `<button type="button" style="--c:${c}" data-swatch="${c}" aria-label="${c}"></button>`).join('')}</div></div>`;
+  }
+  if (field.type === 'range') {
+    const n = Number(v) || 0;
+    return `<div class="field"><label>${esc(field.label)}: <output id="o_${field.key}">${n}${field.unit || ''}</output></label>
+      <input type="range" id="f_${field.key}" min="${field.min}" max="${field.max}" step="${field.step || 1}" value="${n}" class="rangef"></div>`;
+  }
+  if (field.type === 'time') {
+    return `<div class="field"><label>${esc(field.label)}</label><input type="time" id="f_${field.key}" value="${esc(v)}" class="timef"></div>`;
+  }
   if (field.type === 'number') {
     return `<div class="field"><label>${esc(field.label)}</label><input type="number" id="f_${field.key}" value="${esc(v)}"></div>`;
   }
-  return `<div class="field"><label>${esc(field.label)}</label><input type="text" id="f_${field.key}" value="${esc(v)}" ${field.required ? 'required' : ''}></div>`;
+  return `<div class="field"><label>${esc(field.label)}</label><input type="text" id="f_${field.key}" value="${esc(v)}" ${field.required ? 'required' : ''} ${field.inputmode ? `inputmode="${field.inputmode}"` : ''}></div>`;
+}
+
+/** Оживляем «умные» поля формы: карточки/кнопки выбора, цвет, ползунок */
+function wireSmartFields(root, onChange) {
+  root.querySelectorAll('[data-pick]').forEach((box) => {
+    const input = document.getElementById('f_' + box.dataset.pick);
+    box.querySelectorAll('[data-val]').forEach((b) => {
+      b.onclick = () => {
+        input.value = b.dataset.val;
+        box.querySelectorAll('[data-val]').forEach((x) => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-pressed', x === b); });
+        onChange && onChange();
+      };
+    });
+  });
+  root.querySelectorAll('[data-color]').forEach((box) => {
+    const text = document.getElementById('f_' + box.dataset.color);
+    const pick = box.querySelector('input[type=color]'), well = box.querySelector('.colorf__well');
+    const set = (c) => { text.value = c; if (/^#[0-9a-f]{6}$/i.test(c)) { pick.value = c; well.style.setProperty('--c', c); } else well.style.setProperty('--c', 'transparent'); onChange && onChange(); };
+    pick.oninput = () => set(pick.value);
+    text.oninput = () => set(text.value.trim());
+    const clr = box.querySelector('.colorf__clear'); if (clr) clr.onclick = () => set('');
+    box.parentElement.querySelectorAll('[data-swatch]').forEach((sw) => { sw.onclick = () => set(sw.dataset.swatch); });
+  });
+  root.querySelectorAll('input.rangef').forEach((r) => {
+    const out = document.getElementById('o_' + r.id.slice(2));
+    const f = SETTINGS_FIELDS.find((x) => 'f_' + x.key === r.id);
+    r.oninput = () => { if (out) out.textContent = r.value + ((f && f.unit) || ''); onChange && onChange(); };
+  });
 }
 
 function readField(field) {
   const el = document.getElementById('f_' + field.key);
   if (field.type === 'check') return el.checked;
   if (field.type === 'number') return Number(el.value) || 0;
+  if (field.type === 'range') return Number(el.value) || 0;
   if (field.type === 'image' || field.type === 'video') return el.dataset.url || '';
   return el.value;
 }
@@ -1547,38 +1760,70 @@ function openMenuItemModal(row) {
    НАСТРОЙКИ РЕСТОРАНА
    ========================================================= */
 const SETTINGS_FIELDS = [
-  { key: 'name', type: 'text', label: 'Название заведения', required: true },
-  { key: 'domain', type: 'text', label: 'Собственный домен (без https:// и www, необязательно)' },
-  { key: 'tagline_ru', type: 'text', label: 'Слоган (рус)' },
-  { key: 'tagline_kk', type: 'text', label: 'Слоган (қаз)' },
-  { key: 'tagline_en', type: 'text', label: 'Слоган (англ)' },
-  { key: 'whatsapp', type: 'text', label: 'WhatsApp для заказов (только цифры, с кодом страны)' },
-  { key: 'promo_style', type: 'select', label: 'Как показывать акции', options: [['banner','Широкие баннеры'],['stories','Квадратики-сторис (как в 2ГИС): видео на весь экран по нажатию']] },
-  { key: 'order_mode', type: 'select', label: 'Что делает кнопка в корзине', options: [['whatsapp','Заказ в WhatsApp'],['waiter','«Показать официанту» — гость показывает список, заказ принимает официант']] },
-  { key: 'welcome_style', type: 'select', label: 'Вид главного экрана', options: [['','Классика — фото или видео на весь экран, логотип по центру (как у Типа Граф)'],['vitrina','Витрина — фото на пол-экрана с названием поверх, «Открыто до…», кнопки-кружки, категории карточками 2 в ряд'],['kami','Как KamiQR — фото сверху, логотип в углу, категории плитками с фото, ссылки и контакты'],['taplink','Таплинк — логотип в круге, кнопки столбиком'],['split','Сплит — фото сверху, логотип на стыке'],['card','Карточка — фото фоном, внизу карточка'],['poster','Постер — крупное название поверх фото'],['typo','Типографика — без фото, название на цвете']] },
-  { key: 'info_address_ru', type: 'text', label: 'Адрес (рус) — для главного экрана' },
-  { key: 'info_address_kk', type: 'text', label: 'Адрес (қаз)' },
-  { key: 'info_schedule_ru', type: 'text', label: 'Режим работы текстом (рус), например «Ежедневно с 12:00 до 01:00»' },
-  { key: 'info_schedule_kk', type: 'text', label: 'Режим работы (қаз)' },
-  { key: 'info_phone', type: 'text', label: 'Телефон для гостей' },
-  { key: 'info_instagram', type: 'text', label: 'Instagram (ссылка)' },
-  { key: 'info_tiktok', type: 'text', label: 'TikTok (ссылка)' },
-  { key: 'theme', type: 'select', label: 'Стиль оформления', options: [['modern','Modern — универсальный'],['premium','Premium — рестораны высокой кухни'],['friendly','Friendly — кофейни и детское меню'],['bold','Bold — бары и стрит-фуд']] },
-  { key: 'accent_color', type: 'text', label: 'Свой акцентный цвет (необязательно, формат #rrggbb)' },
-  { key: 'logo_welcome', type: 'image', label: 'Логотип на главном экране (светлый)' },
-  { key: 'logo_header', type: 'image', label: 'Логотип в шапке меню (тёмный)' },
-  { key: 'bg_image', type: 'image', label: 'Фон главного экрана (фото)' },
-  { key: 'bg_video', type: 'video', label: 'Фон главного экрана (видео, необязательно)' },
-  { key: 'notice_ru', type: 'textarea', label: 'Всплывающее уведомление (рус) — показывается гостю каждый раз, когда он открывает меню (после каждого обновления страницы). Оставь пустым, если не нужно' },
-  { key: 'notice_kk', type: 'textarea', label: 'Уведомление (қаз)' },
-  { key: 'notice_en', type: 'textarea', label: 'Уведомление (англ)' },
-  { key: 'service_fee', type: 'text', label: 'Обслуживание, % — добавится к сумме в корзине (например 10). Пусто или 0 — не добавлять' },
-  { key: 'hours_from', type: 'text', label: 'Открываемся в (например 10:00) — необязательно' },
-  { key: 'hours_to', type: 'text', label: 'Закрываемся в (например 23:00) — необязательно' },
-  { key: 'item_layout', type: 'select', label: 'Вид карточек блюд', options: [['list','Список — фото слева, одна в ряд'],['grid','Сетка — фото сверху, по 2 в ряд']] },
-  { key: 'lang_style', type: 'select', label: 'Выбор языка в меню', options: [['card','Светлая карточка'],['dark','Тёмная карточка (в цвет акцента)'],['sheet','Шторка снизу экрана']] },
-  { key: 'lang_color', type: 'text', label: 'Цвет карточки выбора языка (необязательно, формат #rrggbb). Пусто — белая для светлой и шторки, цвет акцента для тёмной. Цвет текста подберётся сам' }
+  // ---- Основное
+  { g: 'main', key: 'name', type: 'text', label: 'Название заведения', required: true },
+  { g: 'main', key: 'tagline_ru', type: 'text', label: 'Слоган (рус)' },
+  { g: 'main', key: 'tagline_kk', type: 'text', label: 'Слоган (қаз)' },
+  { g: 'main', key: 'tagline_en', type: 'text', label: 'Слоган (англ)' },
+  { g: 'main', key: 'domain', type: 'text', label: 'Собственный домен (без https:// и www, необязательно)' },
+  // ---- Главный экран
+  { g: 'welcome', key: 'welcome_style', type: 'welcome', label: 'Вид главного экрана' },
+  { g: 'welcome', key: 'logo_welcome', type: 'image', label: 'Логотип на главном экране (светлый)' },
+  { g: 'welcome', key: 'bg_image', type: 'image', label: 'Фото главного экрана' },
+  { g: 'welcome', key: 'bg_video', type: 'video', label: 'Видео главного экрана (необязательно)' },
+  // ---- Оформление меню
+  { g: 'look', key: 'theme', type: 'select', label: 'Стиль оформления', options: [['modern','Modern — универсальный'],['premium','Premium — рестораны высокой кухни'],['friendly','Friendly — кофейни и детское меню'],['bold','Bold — бары и стрит-фуд']] },
+  { g: 'look', key: 'accent_color', type: 'color', label: 'Цвет заведения (кнопки, активные разделы)' },
+  { g: 'look', key: 'logo_header', type: 'image', label: 'Логотип в шапке меню (тёмный)' },
+  { g: 'look', key: 'item_layout', type: 'chips', label: 'Вид карточек блюд', options: [['list','Список — фото слева'],['grid','Сетка — 2 в ряд']] },
+  { g: 'look', key: 'promo_style', type: 'chips', label: 'Как показывать акции', options: [['banner','Широкие баннеры'],['stories','Кружки-сторис']] },
+  // ---- Фон меню
+  { g: 'menubg', key: 'menubg_color', type: 'color', label: 'Цвет фона меню (вместо белого)' },
+  { g: 'menubg', key: 'menubg_image', type: 'image', label: 'Своя картинка на фон меню — фото зала, текстура, узор с логотипом' },
+  { g: 'menubg', key: 'menubg_mode', type: 'chips', label: 'Как положить картинку', options: [['cover','На весь экран'],['tile','Узором'],['top','Шапкой сверху']] },
+  { g: 'menubg', key: 'menubg_dim', type: 'range', label: 'Затемнить картинку', min: 0, max: 80, step: 5, unit: '%' },
+  // ---- Контакты и часы
+  { g: 'contacts', key: 'whatsapp', type: 'text', label: 'WhatsApp для заказов (только цифры, с кодом страны)', inputmode: 'tel' },
+  { g: 'contacts', key: 'info_phone', type: 'text', label: 'Телефон для гостей', inputmode: 'tel' },
+  { g: 'contacts', key: 'hours_from', type: 'time', label: 'Открываемся в' },
+  { g: 'contacts', key: 'hours_to', type: 'time', label: 'Закрываемся в' },
+  { g: 'contacts', key: 'info_schedule_ru', type: 'text', label: 'Режим работы текстом (рус), например «Ежедневно с 12:00 до 01:00»' },
+  { g: 'contacts', key: 'info_schedule_kk', type: 'text', label: 'Режим работы (қаз)' },
+  { g: 'contacts', key: 'info_address_ru', type: 'text', label: 'Адрес (рус)' },
+  { g: 'contacts', key: 'info_address_kk', type: 'text', label: 'Адрес (қаз)' },
+  { g: 'contacts', key: 'info_instagram', type: 'text', label: 'Instagram (ссылка)', inputmode: 'url' },
+  { g: 'contacts', key: 'info_tiktok', type: 'text', label: 'TikTok (ссылка)', inputmode: 'url' },
+  // ---- Заказы
+  { g: 'orders', key: 'order_mode', type: 'chips', label: 'Что делает кнопка в корзине', options: [['whatsapp','Заказ в WhatsApp'],['waiter','«Показать официанту»']] },
+  { g: 'orders', key: 'service_fee', type: 'text', label: 'Обслуживание, % — добавится к сумме в корзине (например 10). Пусто или 0 — не добавлять', inputmode: 'numeric' },
+  { g: 'orders', key: 'notice_ru', type: 'textarea', label: 'Всплывающее уведомление (рус) — гость видит его каждый раз, когда открывает меню. Пусто — не показывать' },
+  { g: 'orders', key: 'notice_kk', type: 'textarea', label: 'Уведомление (қаз)' },
+  { g: 'orders', key: 'notice_en', type: 'textarea', label: 'Уведомление (англ)' },
+  // ---- Язык
+  { g: 'lang', key: 'lang_style', type: 'chips', label: 'Выбор языка в меню', options: [['card','Светлая карточка'],['dark','Тёмная карточка'],['sheet','Шторка снизу']] },
+  { g: 'lang', key: 'lang_color', type: 'color', label: 'Цвет карточки выбора языка (пусто — подберётся сам)' }
 ];
+const SETTINGS_GROUPS = [
+  ['main', '🏷', 'Основное', 'Название, слоган, домен'],
+  ['welcome', '🏠', 'Главный экран', 'Вид, логотип, фото или видео'],
+  ['look', '🎨', 'Оформление меню', 'Стиль, цвет, логотип, вид карточек'],
+  ['menubg', '🖼', 'Фон меню', 'Свой цвет или картинка вместо белого'],
+  ['contacts', '📍', 'Контакты и часы', 'WhatsApp, телефон, адрес, режим работы'],
+  ['orders', '🧾', 'Заказы и уведомление', 'Корзина, обслуживание %, всплывающее окно'],
+  ['lang', '🌐', 'Язык', 'Как гость выбирает язык']
+];
+/* Мини-макеты видов главного экрана для выбора картинкой */
+const WELCOME_PICK = [
+  ['', 'Классика', 'Фото или видео на весь экран, логотип по центру', '<i class="wm wm--photo"></i><i class="wm wm--logo-c"></i><i class="wm wm--btns"></i>'],
+  ['vitrina', 'Витрина', 'Название поверх фото, кнопки-кружки, карточки 2 в ряд', '<i class="wm wm--photo-half"></i><i class="wm wm--title"></i><i class="wm wm--dots"></i><i class="wm wm--cards2"></i>'],
+  ['kami', 'Как KamiQR', 'Фото сверху, категории плитками, ссылки, контакты', '<i class="wm wm--photo-top"></i><i class="wm wm--logo-sq"></i><i class="wm wm--tiles"></i>'],
+  ['taplink', 'Таплинк', 'Логотип в круге, кнопки столбиком', '<i class="wm wm--circle"></i><i class="wm wm--list"></i>'],
+  ['split', 'Сплит', 'Фото сверху, логотип на стыке', '<i class="wm wm--photo-top"></i><i class="wm wm--circle-mid"></i><i class="wm wm--list-low"></i>'],
+  ['card', 'Карточка', 'Фото фоном, внизу карточка', '<i class="wm wm--photo"></i><i class="wm wm--sheet"></i>'],
+  ['poster', 'Постер', 'Крупное название поверх фото', '<i class="wm wm--photo"></i><i class="wm wm--big"></i>'],
+  ['typo', 'Типографика', 'Без фото, название на цвете', '<i class="wm wm--color"></i><i class="wm wm--big"></i>']
+];
+const COLOR_SWATCHES = ['#1c1c1e', '#4d1d15', '#7a1f2b', '#c2410c', '#d9a441', '#3d5537', '#0f766e', '#1d4ed8', '#6d28d9', '#f5f0e6', '#eef2f0', '#fff7ed'];
 
 /* =========================================================
    СТАТИСТИКА — своя аналитика без внешних сервисов
@@ -2398,8 +2643,17 @@ function renderSettingsTab(container) {
     <div class="panel">
       <div class="panel-head"><h2>Настройки — ${esc(s.name)}</h2></div>
       <form id="settingsForm">
-        ${settingsFields().map((f) => fieldHTML(f, s[f.key])).join('')}
-        <div class="form-actions"><button type="submit" class="btn btn-dark">Сохранить</button></div>
+        ${SETTINGS_GROUPS.map(([g, icon, title, sub], gi) => {
+          const fs = settingsFields().filter((f) => f.g === g);
+          if (!fs.length) return '';
+          const open = (state.openGroups || (state.openGroups = { main: true }))[g];
+          return `<details class="sgroup" data-group="${g}" ${open ? 'open' : ''}>
+            <summary><span class="sgroup__ico">${icon}</span><span class="sgroup__t"><b>${title}</b><small>${sub}</small></span><span class="sgroup__arr"></span></summary>
+            <div class="sgroup__body">${g === 'menubg' ? '<div class="bgprev" id="bgPreview"><div class="bgprev__bg"></div><div class="bgprev__head">Салаты</div><div class="bgprev__card"><i></i><span><b>Цезарь с курицей</b><small>2 900 ₸</small></span></div><div class="bgprev__card"><i></i><span><b>Греческий</b><small>2 400 ₸</small></span></div></div>' : ''}
+              ${fs.map((f) => fieldHTML(f, s[f.key])).join('')}</div>
+          </details>`;
+        }).join('')}
+        <div class="savebar"><span class="savebar__hint" id="saveHint">Изменения не сохранены</span><button type="submit" class="btn btn-dark">Сохранить</button></div>
       </form>
     </div>
 
@@ -2460,13 +2714,36 @@ function renderSettingsTab(container) {
   document.getElementById('downloadQrSvgBtn').onclick = () => downloadQRSvg(menuUrl(), 'menu');
   document.getElementById('downloadQrHomeSvgBtn').onclick = () => downloadQRSvg(homeUrl(), 'home');
 
-  document.getElementById('settingsForm').onsubmit = async (e) => {
+  const form = document.getElementById('settingsForm');
+  const dirty = () => form.classList.add('is-dirty');
+  const preview = () => {
+    const pv = document.getElementById('bgPreview'); if (!pv) return;
+    const val = (k) => { const el = document.getElementById('f_' + k); return el ? el.value : ''; };
+    const imgEl = document.getElementById('f_menubg_image');
+    const img = imgEl ? imgEl.dataset.url || '' : '';
+    const color = /^#[0-9a-f]{6}$/i.test(val('menubg_color')) ? val('menubg_color') : '#ffffff';
+    const mode = val('menubg_mode') || 'cover', dim = Number(val('menubg_dim')) || 0;
+    pv.style.setProperty('--pc', color);
+    pv.style.setProperty('--pi', img ? `url("${img.replace(/"/g, '')}")` : 'none');
+    pv.style.setProperty('--pd', String(dim / 100));
+    pv.dataset.mode = img ? mode : 'color';
+  };
+  wireSmartFields(form, () => { dirty(); preview(); });
+  form.addEventListener('input', dirty);
+  form.addEventListener('change', () => { dirty(); preview(); });
+  // загрузка картинки фона меняет dataset.url — ловим и обновляем превью
+  const bgImg = document.getElementById('f_menubg_image');
+  if (bgImg) new MutationObserver(() => { dirty(); preview(); }).observe(bgImg, { attributes: true, attributeFilter: ['data-url'] });
+  preview();
+  form.querySelectorAll('details.sgroup').forEach((d) => { d.ontoggle = () => { state.openGroups[d.dataset.group] = d.open; }; });
+  form.onsubmit = async (e) => {
     e.preventDefault();
     const payload = {};
     settingsFields().forEach((f) => { payload[f.key] = readField(f); });
     try {
       await api(`/restaurants?restaurant=${state.slug}`, { method: 'PUT', body: payload });
       Object.assign(state.settings, payload);
+      form.classList.remove('is-dirty');
       toast('Сохранено');
       renderAllQR(); // домен мог поменяться — коды должны вести на актуальный адрес
     } catch (err) { toast('Ошибка: ' + err.message); }
@@ -3159,6 +3436,7 @@ async function runImport() {
 }
 
 document.getElementById('importBtn').onclick = openImportModal;
+document.getElementById('topMore').onclick = () => document.querySelector('.topbar').classList.toggle('is-open');
 
 // Если браузер восстановил страницу из bfcache (вернулись назад/вперёд, свернули
 // и развернули приложение) — его JS-память могла застыть на состоянии ДО правок,

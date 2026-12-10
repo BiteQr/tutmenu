@@ -482,3 +482,37 @@ html[data-welcome="vitrina"] .welcome__content { display: none; }
 .vit__row b { color: var(--muted); display: flex; }
 .vit__foot { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 24px 0; text-align: center; font-size: 13px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .vit__bg, .vit__title, .vit__cat { animation: none; } }
+
+/* ---------- Свой фон основного меню (Настройки → «Фон меню»): цвет, картинка на весь экран,
+   узор или шапка. Карточки блюд — на светлых плашках, чтобы текст всегда читался ---------- */
+html[data-menu-bg] .menu { position: relative; isolation: isolate; background: var(--menu-bg-color, var(--bg)); }
+html[data-menu-bg] body { background: var(--menu-bg-color, var(--bg)); }
+html[data-menu-bg] .menu::before {
+  content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background-image: var(--menu-bg-image, none); background-position: center; background-size: cover; background-repeat: no-repeat;
+}
+html[data-menu-bg] .menu::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: rgba(0,0,0,var(--menu-bg-dim, 0)); }
+html[data-menu-bg="color"] .menu::before, html[data-menu-bg="color"] .menu::after { display: none; }
+html[data-menu-bg="tile"] .menu::before { background-size: 320px auto; background-repeat: repeat; background-position: 0 0; }
+html[data-menu-bg="top"] .menu::before { position: absolute; bottom: auto; height: 380px; background-position: center top;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+html[data-menu-bg="top"] .menu::after { position: absolute; bottom: auto; height: 380px; }
+/* заголовки разделов */
+html[data-menu-bg] .section__title { color: var(--menu-ink); }
+html[data-menu-bg] .section__sub { color: var(--menu-ink-muted); }
+html[data-menu-bg="cover"][data-menu-ink="dark"] .section__title,
+html[data-menu-bg="tile"][data-menu-ink="dark"] .section__title {
+  display: inline-block; padding: 6px 14px; border-radius: 14px; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+html[data-menu-bg="cover"][data-menu-ink="dark"] .section__sub,
+html[data-menu-bg="tile"][data-menu-ink="dark"] .section__sub { display: inline-block; padding: 4px 12px; border-radius: 10px; background: color-mix(in srgb, var(--bg) 85%, transparent); color: var(--muted); }
+/* карточки блюд — плашками */
+html[data-menu-bg] #sections .item {
+  background: color-mix(in srgb, var(--bg) 95%, transparent); border-bottom: 0; border-radius: var(--r-l, 18px);
+  padding: 14px; margin-bottom: 12px; box-shadow: 0 8px 24px -16px rgba(0,0,0,.35);
+}
+html[data-menu-bg] #sections[data-item-layout="grid"] .item { padding: 0 0 12px; margin-bottom: 0; overflow: hidden; }
+html[data-menu-bg] #sections[data-item-layout="grid"] .item__img { border-radius: 0; }
+html[data-menu-bg] #sections[data-item-layout="grid"] .item__body { padding: 0 12px; }
+html[data-menu-bg] .hits, html[data-menu-bg] .lunch { border-radius: var(--r-l, 18px); }

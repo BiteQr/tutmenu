@@ -55,6 +55,34 @@
 
   const VALID_PRESETS = ['modern', 'premium', 'friendly', 'bold'];
 
+  /** Фон основного меню под заведение: свой цвет и/или картинка (на весь экран, узором или шапкой).
+   *  Карточки блюд при этом ложатся на светлые плашки, а заголовки разделов подбирают цвет по фону. */
+  function applyMenuBg(mb) {
+    const el = document.documentElement, st = el.style;
+    const color = mb && /^#[0-9a-f]{6}$/i.test(mb.color || '') ? mb.color : '';
+    const image = mb && mb.image ? App.utils.safeUrl(mb.image) : '';
+    if (!color && !image) {
+      delete el.dataset.menuBg;
+      ['--menu-bg-color', '--menu-bg-image', '--menu-bg-dim', '--menu-ink', '--menu-ink-muted'].forEach((k) => st.removeProperty(k));
+      return;
+    }
+    el.dataset.menuBg = image ? (['tile', 'top'].includes(mb.mode) ? mb.mode : 'cover') : 'color';
+    if (color) st.setProperty('--menu-bg-color', color); else st.removeProperty('--menu-bg-color');
+    if (image) st.setProperty('--menu-bg-image', `url("${image.replace(/["\\]/g, '')}")`); else st.removeProperty('--menu-bg-image');
+    const dim = Math.max(0, Math.min(80, Number(mb.dim) || 0));
+    st.setProperty('--menu-bg-dim', String(dim / 100));
+    // Цвет заголовков разделов: на тёмном фоне — белый; на картинке без затемнения — на плашке (см. CSS)
+    let dark = false;
+    if (color) {
+      const n = parseInt(color.slice(1), 16), lum = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+      dark = lum < 0.55;
+    }
+    if (image && dim >= 35) dark = true;
+    st.setProperty('--menu-ink', dark ? '#ffffff' : 'var(--text)');
+    st.setProperty('--menu-ink-muted', dark ? 'rgba(255,255,255,.78)' : 'var(--muted)');
+    el.dataset.menuInk = dark ? 'light' : 'dark';
+  }
+
   /** Пресет оформления (цвет/шрифт/скругления) + опциональный акцентный цвет клиента */
   function applyTheme(s) {
     // Новый движок тем (дизайн из конструктора): цвета, шрифты, форма, стиль категорий и карточек
@@ -64,6 +92,7 @@
     // тогда остаётся прежнее оформление, меняется только первый экран
     const W = window.TMThemes && window.TMThemes.WELCOMES;
     document.documentElement.dataset.welcome = design && W && W[design.welcomeStyle] ? design.welcomeStyle : 'classic';
+    applyMenuBg(design && design.menuBg);
     const hasTheme = design && typeof design === 'object' && (design.theme || design.style || design.palette || design.fonts);
     if (hasTheme && window.TMThemes) {
       const r = window.TMThemes.apply(design);

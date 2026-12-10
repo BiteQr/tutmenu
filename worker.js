@@ -633,6 +633,8 @@ async function handleAdminApi(request, env, segments) {
           const dz = JSON.parse(row.design || '{}') || {};
           row.welcome_style = dz.welcomeStyle || '';
           for (const k of INFO_KEYS) row['info_' + k] = (dz.info && dz.info[k]) || '';
+          const mb = dz.menuBg || {};
+          row.menubg_color = mb.color || ''; row.menubg_image = mb.image || ''; row.menubg_mode = mb.mode || ''; row.menubg_dim = mb.dim != null ? String(mb.dim) : '';
         } catch { /* битый design — поля пустые */ }
         if (me.role === 'owner') {
           const editors = await env.DB.prepare("SELECT email FROM admin_users WHERE restaurant_id = ? AND role = 'editor'").bind(qSlug).all();
@@ -684,7 +686,7 @@ async function handleAdminApi(request, env, segments) {
       // иначе вписанный "с запасом" адрес не совпадёт с реальным при заходе на сайт
       if (cols.includes('domain')) b.domain = normId(b.domain.replace(/^https?:\/\//i, '')) || null;
       // Вид главного экрана и контакты — внутрь design (JSON), остальное в нём не трогаем
-      if ('welcome_style' in b || INFO_KEYS.some((k) => ('info_' + k) in b)) {
+      if ('welcome_style' in b || INFO_KEYS.some((k) => ('info_' + k) in b) || MENUBG_KEYS.some((k) => k in b)) {
         const row = await env.DB.prepare('SELECT design FROM restaurants WHERE slug = ?').bind(qSlug).first();
         let dz = {};
         try { dz = JSON.parse((row && row.design) || '{}') || {}; } catch {}
@@ -698,6 +700,15 @@ async function handleAdminApi(request, env, segments) {
           if (v) info[k] = v; else delete info[k];
         }
         dz.info = info;
+        // Фон основного меню: свой цвет и/или картинка (на весь экран или узором), затемнение картинки
+        if (MENUBG_KEYS.some((k) => k in b)) {
+          const mb = dz.menuBg && typeof dz.menuBg === 'object' ? dz.menuBg : {};
+          if ('menubg_color' in b) { const c = String(b.menubg_color || '').trim(); if (/^#[0-9a-f]{6}$/i.test(c)) mb.color = c; else delete mb.color; }
+          if ('menubg_image' in b) { const u = String(b.menubg_image || '').trim(); if (/^(\/files\/|https:\/\/)/.test(u) && u.length < 600) mb.image = u; else delete mb.image; }
+          if ('menubg_mode' in b) { const m = String(b.menubg_mode || ''); if (['cover', 'tile', 'top'].includes(m)) mb.mode = m; else delete mb.mode; }
+          if ('menubg_dim' in b) { const d = Math.round(Number(b.menubg_dim)); if (d > 0 && d <= 80) mb.dim = d; else delete mb.dim; }
+          if (Object.keys(mb).length) dz.menuBg = mb; else delete dz.menuBg;
+        }
         await env.DB.prepare('UPDATE restaurants SET design = ? WHERE slug = ?').bind(JSON.stringify(dz), qSlug).run();
       }
       if (cols.length) {
@@ -1741,6 +1752,7 @@ async function handleDemoMenu(request, env, slug) {
 }
 
 /** Контакты заведения для главного экрана (design.info) */
+const MENUBG_KEYS = ['menubg_color', 'menubg_image', 'menubg_mode', 'menubg_dim'];
 const INFO_KEYS = ['address_ru', 'address_kk', 'address_en', 'schedule_ru', 'schedule_kk', 'schedule_en', 'phone', 'instagram', 'tiktok', 'facebook'];
 
 /** Дизайн и блоки из конструктора: только известные ключи и короткие значения */
