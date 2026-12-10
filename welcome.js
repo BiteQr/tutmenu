@@ -86,6 +86,7 @@
     switch (b.type) {
       case 'menu': return '#/menu';
       case 'text': return '#';
+      case 'feedback': return '#';
       case 'tel': return 'tel:' + url.replace(/^tel:/i, '').replace(/[^\d+]/g, '');
       default: return safeUrl(url) || '#';
     }
@@ -105,7 +106,8 @@
         `href="${esc(hrefOf(b))}"`,
         external ? 'target="_blank" rel="noopener"' : '',
         b.type === 'menu' && b.url ? `data-open-cat="${esc(b.url)}"` : '',
-        b.type === 'text' ? `data-text-btn="${esc(b.id)}"` : ''
+        b.type === 'text' ? `data-text-btn="${esc(b.id)}"` : '',
+        b.type === 'feedback' ? 'data-review' : ''
       ].join(' ');
       return `<a ${attrs}>${esc(I18n.f(b, 'title'))}</a>`;
     }).join('');
@@ -175,6 +177,7 @@
     link: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
     page: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
     tel: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
+    star: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
     pin: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
     clock: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -217,8 +220,8 @@
       }
       if (b.type === 'label') { push(`<p class="kami__label">${esc(I18n.f(b, 'title'))}</p>`, 'label'); return; }
       const external = b.type === 'link' && /^https?:/i.test(b.url || '');
-      push(`<a class="kami__row" href="${esc(hrefOf(b))}" ${external ? 'target="_blank" rel="noopener"' : ''} ${b.type === 'text' ? `data-text-btn="${esc(b.id)}"` : ''}>
-        <i>${b.type === 'tel' ? ICON.tel : b.type === 'text' ? ICON.page : ICON.link}</i><span>${esc(I18n.f(b, 'title'))}</span><b>${ICON.arrow}</b></a>`, b.type);
+      push(`<a class="kami__row" href="${esc(hrefOf(b))}" ${external ? 'target="_blank" rel="noopener"' : ''} ${b.type === 'text' ? `data-text-btn="${esc(b.id)}"` : ''} ${b.type === 'feedback' ? 'data-review' : ''}>
+        <i>${b.type === 'tel' ? ICON.tel : b.type === 'text' ? ICON.page : b.type === 'feedback' ? ICON.star : ICON.link}</i><span>${esc(I18n.f(b, 'title'))}</span><b>${ICON.arrow}</b></a>`, b.type);
     });
     // Плиток нет (кнопки ещё не настроены) — показываем сами категории меню
     if (!tiles.length) (data.categories || []).forEach((c) => tiles.push(`<a class="kami__tile" href="#/menu" data-open-cat="${esc(c.id)}">
@@ -282,7 +285,7 @@
       if (b.type === 'label') return;
       if (!route && b.type === 'link' && /2gis\.|yandex\.[a-z]+\/maps|google\.[a-z.]+\/maps|maps\.app\.goo/i.test(b.url || '')) { route = b.url; return; }
       const external = b.type === 'link' && /^https?:/i.test(b.url || '');
-      rest.push(`<a class="vit__row" href="${esc(hrefOf(b))}" ${external ? 'target="_blank" rel="noopener"' : ''} ${b.type === 'text' ? `data-text-btn="${esc(b.id)}"` : ''}>
+      rest.push(`<a class="vit__row" href="${esc(hrefOf(b))}" ${external ? 'target="_blank" rel="noopener"' : ''} ${b.type === 'text' ? `data-text-btn="${esc(b.id)}"` : ''} ${b.type === 'feedback' ? 'data-review' : ''}>
         <span>${esc(I18n.f(b, 'title'))}</span><b>${ICON.arrow}</b></a>`);
     });
     if (!tiles.length) (data.categories || []).forEach((c) => tiles.push(card(c.id, I18n.f(c, 'title'), c)));
@@ -316,6 +319,66 @@
       ${foot.length ? `<footer class="vit__foot">${foot.map((t) => `<span>${esc(t)}</span>`).join('')}</footer>` : ''}`;
   }
 
+  /* ---------- Отзыв гостя: звёзды + текст, уходит владельцу. Хорошую оценку предлагаем продублировать в 2ГИС ---------- */
+  const RV = {
+    ru: { title: 'Как вам у нас?', sub: 'Отзыв увидит только администрация — честно и без публикации', ph: 'Что понравилось или что улучшить?', name: 'Имя (необязательно)', phone: 'Телефон, если ждёте ответа', send: 'Отправить', thanks: 'Спасибо за отзыв!', thanksSub: 'Мы прочитаем каждое слово.', gis: 'Поделиться в 2ГИС', close: 'Закрыть', cta: 'Понравилось? Оставьте отзыв', ctaBtn: 'Оставить отзыв', err: 'Не отправилось, попробуйте ещё раз', pick: 'Поставьте оценку' },
+    kk: { title: 'Бізде қалай болды?', sub: 'Пікірді тек әкімшілік көреді', ph: 'Не ұнады немесе нені жақсарту керек?', name: 'Аты (міндетті емес)', phone: 'Жауап күтсеңіз — телефон', send: 'Жіберу', thanks: 'Пікіріңізге рахмет!', thanksSub: 'Әр сөзін оқимыз.', gis: '2ГИС-те бөлісу', close: 'Жабу', cta: 'Ұнады ма? Пікір қалдырыңыз', ctaBtn: 'Пікір қалдыру', err: 'Жіберілмеді, қайталап көріңіз', pick: 'Баға қойыңыз' },
+    en: { title: 'How was your visit?', sub: 'Only the management will see it', ph: 'What did you like or what can we improve?', name: 'Name (optional)', phone: 'Phone, if you expect a reply', send: 'Send', thanks: 'Thank you!', thanksSub: 'We read every word.', gis: 'Share on 2GIS', close: 'Close', cta: 'Enjoyed it? Leave a review', ctaBtn: 'Leave a review', err: 'Could not send, please try again', pick: 'Choose a rating' }
+  };
+  const rvT = (k) => (RV[I18n.lang] || RV.ru)[k];
+  function openReview() {
+    const gis = lastData && (lastData.buttons || []).find((b) => /2gis\./i.test(b.url || ''));
+    const el = document.createElement('div');
+    el.className = 'notice-overlay review-sheet';
+    el.innerHTML = `<div class="overlay__panel"><div class="rv">
+      <button type="button" class="rv__x" data-close aria-label="${rvT('close')}">✕</button>
+      <h2 class="rv__title">${rvT('title')}</h2><p class="rv__sub">${rvT('sub')}</p>
+      <div class="rv__stars" role="radiogroup">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" aria-label="${n}">★</button>`).join('')}</div>
+      <textarea class="rv__text" maxlength="1500" rows="4" placeholder="${rvT('ph')}"></textarea>
+      <input class="rv__in" type="text" maxlength="80" placeholder="${rvT('name')}" autocomplete="name">
+      <input class="rv__in" type="tel" maxlength="20" placeholder="${rvT('phone')}" autocomplete="tel" inputmode="tel">
+      <p class="rv__err" hidden></p>
+      <button type="button" class="rv__send">${rvT('send')}</button>
+    </div></div>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('is-open'));
+    lockScroll('review', true);
+    const close = () => { el.remove(); lockScroll('review', false); };
+    let rating = 0;
+    const stars = el.querySelectorAll('[data-star]');
+    const paint = (n) => stars.forEach((s) => s.classList.toggle('is-on', Number(s.dataset.star) <= n));
+    stars.forEach((s) => { s.onclick = () => { rating = Number(s.dataset.star); paint(rating); }; });
+    el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) close(); });
+    const err = el.querySelector('.rv__err'), send = el.querySelector('.rv__send');
+    send.onclick = async () => {
+      const text = el.querySelector('.rv__text').value.trim();
+      if (!rating) { err.textContent = rvT('pick'); err.hidden = false; return; }
+      send.disabled = true; err.hidden = true;
+      const [nm, ph] = el.querySelectorAll('.rv__in');
+      try {
+        const r = await fetch('/api/review', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ restaurantId: App.restaurantId, rating, text, name: nm.value, phone: ph.value, lang: I18n.lang }) });
+        if (!r.ok) throw new Error();
+        el.querySelector('.rv').innerHTML = `<button type="button" class="rv__x" data-close aria-label="${rvT('close')}">✕</button>
+          <div class="rv__done">${'★'.repeat(rating)}</div><h2 class="rv__title">${rvT('thanks')}</h2><p class="rv__sub">${rvT('thanksSub')}</p>
+          ${rating >= 4 && gis ? `<a class="rv__send rv__gis" href="${esc(safeUrl(gis.url))}" target="_blank" rel="noopener">${rvT('gis')}</a>` : ''}
+          <button type="button" class="rv__send rv__ghost" data-close>${rvT('close')}</button>`;
+      } catch { send.disabled = false; err.textContent = rvT('err'); err.hidden = false; }
+    };
+  }
+  window.TMReview = { open: openReview };
+  // Кнопка отзыва везде: на главном экране (любой вид) и внизу основного меню
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-review]');
+    if (!b) return;
+    e.preventDefault();
+    openReview();
+  });
+  function renderReviewCta() {
+    const box = document.getElementById('reviewCta');
+    if (box) box.innerHTML = `<p>${rvT('cta')}</p><button type="button" class="review-cta__btn" data-review><span>★</span>${rvT('ctaBtn')}</button>`;
+  }
+
   /** Кнопка-страница с текстом (например «Муссовые десерты»: как хранить, состав) */
   function openTextPage(b) {
     const el = document.createElement('div');
@@ -342,6 +405,7 @@
     renderButtons(data.buttons);
     renderKami(data);
     renderVitrina(data);
+    renderReviewCta();
   }
 
   // Делегирование событий

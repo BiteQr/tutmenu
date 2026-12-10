@@ -78,8 +78,9 @@
       dark = lum < 0.55;
     }
     if (image && dim >= 35) dark = true;
-    st.setProperty('--menu-ink', dark ? '#ffffff' : 'var(--text)');
-    st.setProperty('--menu-ink-muted', dark ? 'rgba(255,255,255,.78)' : 'var(--muted)');
+    // Цвет текста прямо на фоне — от яркости фона, а не от палитры (тёмная палитра на светлом фоне иначе пропадает)
+    st.setProperty('--menu-ink', dark ? '#ffffff' : '#1c1c1e');
+    st.setProperty('--menu-ink-muted', dark ? 'rgba(255,255,255,.78)' : 'rgba(28,28,30,.62)');
     el.dataset.menuInk = dark ? 'light' : 'dark';
   }
 

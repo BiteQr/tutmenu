@@ -530,3 +530,61 @@ html[data-menu-bg] .hits, html[data-menu-bg] .lunch { border-radius: var(--r-l, 
   .vit__hero { border-radius: 0 0 28px 28px; }
   .vit__cats { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* =========================================================
+   УСТОЙЧИВОСТЬ ПРОКРУТКИ (все дизайны)
+   — страница никогда не уезжает вбок и не показывает белую пустоту;
+   — ленты (разделы, категории, витрина) листаются только вбок, карточки не «ползут» вверх-вниз;
+   — длинные слова в заголовках переносятся, а не раздвигают экран.
+   ========================================================= */
+html { overflow-x: hidden; overflow-x: clip; overscroll-behavior: none; background: var(--menu-bg-color, var(--bg)); }
+body { overscroll-behavior: none; max-width: 100%; }
+@supports (overflow: clip) { body { overflow-x: clip; } }
+.hscroll, .pills, .stories, .detail-recs__row, html[data-style="showcase"] #sections .items {
+  overflow-y: hidden; overscroll-behavior-x: contain; overscroll-behavior-y: auto; touch-action: pan-x pan-y;
+}
+.section__title, .section__sub, .item__title, .cat__title, .welcome__name, .kami__head h1, .vit__title h1 { overflow-wrap: break-word; word-break: normal; hyphens: auto; -webkit-hyphens: auto; }
+html[data-style="editorial"] .section__title { font-size: clamp(30px, 10vw, 46px); }
+html[data-style="showcase"] .section__title, html[data-style="gallery"] .section__title { font-size: clamp(22px, 7vw, 30px); }
+
+/* Свой фон меню: полосы поиска и разделов того же цвета, а не белые */
+html[data-menu-bg] .search-bar, html[data-menu-bg] .pills { background: var(--menu-bg-color, var(--bg)); }
+html[data-menu-bg="cover"] .search-bar, html[data-menu-bg="cover"] .pills,
+html[data-menu-bg="tile"] .search-bar, html[data-menu-bg="tile"] .pills {
+  background: rgba(255, 255, 255, .82);
+  background: color-mix(in srgb, var(--menu-bg-color, var(--bg)) 82%, transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+html[data-menu-bg="color"] .pill:not(.is-active), html[data-menu-bg="top"] .pill:not(.is-active) { color: var(--menu-ink); }
+html[data-menu-bg="color"] .pill:not(.is-active)::before { background: rgba(127,127,127,.12); }
+html[data-menu-bg="color"] .search input { background: #fff; color: #1c1c1e; border-color: rgba(0,0,0,.14); }
+html[data-menu-bg] .hits__title, html[data-menu-bg] .section .section__title { color: var(--menu-ink); }
+/* Витрина + свой фон: карточка-плашка без внутренних отступов, как в сетке */
+html[data-menu-bg][data-style="showcase"] #sections .item { padding: 0 0 12px; margin-bottom: 0; overflow: hidden; box-shadow: 0 6px 16px -12px rgba(0,0,0,.35); }
+html[data-menu-bg][data-style="showcase"] #sections .item__img { border-radius: 0; }
+html[data-menu-bg][data-style="showcase"] #sections .item__body { padding-left: 12px; padding-right: 12px; }
+/* Активный раздел подчёркиванием (не заливкой) — цвет текста по фону меню */
+html[data-menu-bg="color"]:is([data-style="carte"],[data-style="gallery"],[data-style="editorial"],[data-style="showcase"],[data-style="minimal"],[data-style="lounge"]) .pill.is-active { color: var(--menu-ink); }
+
+/* ---------- Отзыв гостя ---------- */
+.review-cta { margin: 40px 0 10px; padding: 22px 18px; border-radius: var(--r-l, 18px); background: var(--surface); text-align: center; }
+.review-cta p { font-size: 16px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+.review-cta__btn { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 22px; border-radius: 999px; background: var(--dark); color: var(--on-dark); font-weight: 700; font-size: 15px; }
+.review-cta__btn span { color: #f5b301; }
+.menu__main.is-searching .review-cta { display: none; }
+.review-sheet .overlay__panel { max-height: 92vh; overflow-y: auto; }
+.rv { position: relative; padding: 8px 4px 6px; text-align: center; color: var(--text); }
+.rv__x { position: absolute; right: 0; top: 0; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); font-size: 15px; }
+.rv__title { font-family: var(--font-display, var(--font)); font-size: 24px; font-weight: 800; margin: 6px 36px 6px; }
+.rv__sub { font-size: 14px; color: var(--muted); margin-bottom: 16px; }
+.rv__stars { display: flex; justify-content: center; gap: 6px; margin-bottom: 16px; }
+.rv__stars button { font-size: 40px; line-height: 1; color: #d6d6db; transition: transform .15s, color .15s; padding: 2px; }
+.rv__stars button.is-on { color: #f5b301; }
+.rv__stars button:active { transform: scale(1.2); }
+.rv__text, .rv__in { display: block; width: 100%; margin-bottom: 10px; padding: 12px 14px; border: 1.5px solid #d4d4d9; border-radius: 12px; font: inherit; font-size: 16px; background: #fff; color: #1c1c1e; resize: vertical; }
+.rv__err { color: #d0342c; font-size: 14px; margin-bottom: 8px; }
+.rv__send { display: flex; align-items: center; justify-content: center; width: 100%; height: 50px; border-radius: 14px; background: var(--dark); color: var(--on-dark); font-weight: 700; font-size: 16px; text-decoration: none; margin-top: 6px; }
+.rv__send:disabled { opacity: .5; }
+.rv__ghost { background: var(--surface); color: var(--text); }
+.rv__done { font-size: 34px; color: #f5b301; letter-spacing: 4px; margin: 14px 0 4px; }
+.welcome { overflow-x: hidden; overscroll-behavior: contain; }

@@ -403,6 +403,64 @@ async function filesOrigin(env) {
   return filesOriginCache;
 }
 
+/* =========================================================
+   ОТЗЫВЫ ГОСТЕЙ — свои, вместо формы чужого сервиса.
+   POST /api/review (публично): оценка 1–5, текст, имя и телефон по желанию.
+   Плохой отзыв приходит владельцу (Telegram), хороший — гостю предлагаем ещё и 2ГИС.
+   ========================================================= */
+async function ensureReviews(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, restaurant_id TEXT NOT NULL, created_at TEXT DEFAULT (datetime('now')),
+    rating INTEGER DEFAULT 0, text TEXT DEFAULT '', name TEXT DEFAULT '', phone TEXT DEFAULT '', lang TEXT DEFAULT '', status TEXT DEFAULT 'new')`).run();
+}
+async function handleReviewCreate(request, env, ctx) {
+  let b;
+  try { b = await request.json(); } catch { return json({ ok: false, error: 'bad_json' }, { status: 400 }); }
+  const slug = await resolveSlug(env, b.restaurantId);
+  if (!slug) return json({ ok: false, error: 'no_restaurant' }, { status: 400 });
+  const rating = Math.max(1, Math.min(5, Math.round(Number(b.rating) || 0)));
+  const text = String(b.text || '').trim().slice(0, 1500);
+  if (!Number(b.rating) && !text) return json({ ok: false, error: 'empty' }, { status: 400 });
+  const name = String(b.name || '').trim().slice(0, 80), phone = String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 20);
+  await ensureReviews(env);
+  await env.DB.prepare('INSERT INTO reviews (restaurant_id, rating, text, name, phone, lang) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+    .bind(slug, rating, text, name, phone, String(b.lang || '').slice(0, 5)).run();
+  // В Telegram: владельцам заведения (вошли через Telegram) и в общий чат платформы
+  const notify = async () => {
+    try {
+      const { token, chat } = await tgCreds(env);
+      if (!token) return;
+      const r = await env.DB.prepare('SELECT name FROM restaurants WHERE slug = ?1').bind(slug).first();
+      const msg = `${'★'.repeat(rating)}${'☆'.repeat(5 - rating)} Отзыв · ${r ? r.name : slug}\n${text || '(без текста)'}${name ? `\n— ${name}` : ''}${phone ? `, ${phone}` : ''}`;
+      const ids = new Set();
+      try { (await env.DB.prepare("SELECT tg_id FROM cabinet_members WHERE slug = ?1 AND tg_id <> '' AND removed_at IS NULL").bind(slug).all()).results.forEach((m) => ids.add(String(m.tg_id))); } catch {}
+      if (chat) ids.add(String(chat));
+      await Promise.all([...ids].map((id) => tgCall(token, 'sendMessage', { chat_id: id, text: msg, disable_web_page_preview: true })));
+    } catch { /* уведомление не должно мешать сохранению */ }
+  };
+  if (ctx && ctx.waitUntil) ctx.waitUntil(notify()); else await notify();
+  return json({ ok: true });
+}
+/* GET/PUT/DELETE /admin/api/reviews?restaurant=slug — список отзывов, «прочитано», удалить */
+async function handleReviewsAdmin(request, env) {
+  const url = new URL(request.url);
+  const slug = normId(url.searchParams.get('restaurant'));
+  if (!slug) return json({ error: 'no_restaurant' }, { status: 400 });
+  const auth = await authorize(env, request, slug);
+  if (!auth.ok) return json({ error: auth.error }, { status: auth.status });
+  await ensureReviews(env);
+  const id = Number(url.searchParams.get('id')) || 0;
+  if (request.method === 'DELETE' && id) { await env.DB.prepare('DELETE FROM reviews WHERE id = ?1 AND restaurant_id = ?2').bind(id, slug).run(); return json({ ok: true }); }
+  if (request.method === 'PUT') {
+    if (id) await env.DB.prepare("UPDATE reviews SET status = 'read' WHERE id = ?1 AND restaurant_id = ?2").bind(id, slug).run();
+    else await env.DB.prepare("UPDATE reviews SET status = 'read' WHERE restaurant_id = ?1").bind(slug).run();
+    return json({ ok: true });
+  }
+  const list = (await env.DB.prepare('SELECT * FROM reviews WHERE restaurant_id = ?1 ORDER BY id DESC LIMIT 300').bind(slug).all()).results;
+  const s = await env.DB.prepare("SELECT COUNT(*) n, AVG(rating) avg, SUM(status = 'new') fresh FROM reviews WHERE restaurant_id = ?1").bind(slug).first();
+  return json({ list, total: s.n || 0, avg: s.avg ? Math.round(s.avg * 10) / 10 : 0, fresh: s.fresh || 0 });
+}
+
 /* ---------- POST /api/orders — публично ---------- */
 /** Гость может прислать и slug («tipagraf»), и домен («tipagraf.kz», если меню открыто по своему домену).
  *  Статистика и заказы всегда пишутся под slug — иначе админка их не видит. Неизвестные — отбрасываем. */
@@ -1133,7 +1191,9 @@ async function handleImportApply(request, env) {
       const g = String(l.group_ru || l.group_kk || '').trim();
       if (g && g !== group) rows.push(['label', 'text', ...tr(l, 'group', 120).map((x) => x.trim()), '']);
       group = g;
-      if (/^(https?:|tel:|mailto:)/i.test(u)) rows.push([/^tel:/i.test(u) ? 'tel' : 'link', 'wide', ...tr(l, 'title', 120), u]);
+      // Форма отзыва чужого сервиса → наша форма отзыва (отзывы приходят владельцу, а не в KamiQR)
+      if (/kamiqr\.com\/feedback\//i.test(u)) rows.push(['feedback', 'wide', ...tr(l, 'title', 120), '']);
+      else if (/^(https?:|tel:|mailto:)/i.test(u)) rows.push([/^tel:/i.test(u) ? 'tel' : 'link', 'wide', ...tr(l, 'title', 120), u]);
     }
     await run(rows.map((r) => DB.prepare(
       'INSERT INTO buttons (restaurant_id, sort, active, type, style, title_ru, title_kk, title_en, url) VALUES (?1, ?2, 1, ?3, ?4, ?5, ?6, ?7, ?8)'
@@ -2387,7 +2447,7 @@ async function tgFlags(env) {
 /* ---------- что разрешено ролям ---------- */
 // owner и senior — всё (senior не трогает владельцев); manager — меню, фото, акции, бизнес-ланч, статистика (без настроек и команды);
 // stop — только включать/выключать блюда (кухня, бар)
-const MANAGER_SECTIONS = new Set(['categories', 'sections', 'menu-items', 'badges', 'promos', 'upload', 'import-menu', 'ar-cutout', 'hits', 'import-url', 'import-image', 'import-apply', 'import-photos']);
+const MANAGER_SECTIONS = new Set(['categories', 'sections', 'menu-items', 'badges', 'promos', 'upload', 'import-menu', 'ar-cutout', 'hits', 'import-url', 'import-image', 'import-apply', 'import-photos', 'reviews']);
 
 async function handleCabinetApi(request, env, p) {
   const method = request.method;
@@ -2590,6 +2650,7 @@ async function handleCabinetApi(request, env, p) {
   if (sub === '/ar-cutout' && method === 'POST') return handleArCutout(req2, env);
   if (sub === '/import-url' && method === 'POST') return (await tooMany(request, 'cab-import-url', 30, 3600)) ? slowDown() : handleImportUrl(req2, env);
   if (sub === '/import-image' && method === 'POST') return handleImportImage(req2, env);
+  if (sub === '/reviews') return handleReviewsAdmin(req2, env);
   if (sub === '/import-apply' && method === 'POST') return (await tooMany(request, 'cab-import-apply', 20, 3600)) ? slowDown() : handleImportApply(req2, env);
   if (sub === '/import-photos' && method === 'POST') return handleImportPhotos(req2, env);
   return handleAdminApi(req2, env, segments);
@@ -2658,6 +2719,7 @@ const handler = {
       }
       if (p === '/api/demo' && method === 'POST') return (await tooMany(request, 'demo', 10, 600)) ? slowDown() : await handleDemoCreate(request, env, ctx);
       if (/^\/api\/demo\/[a-z0-9-]{1,64}$/.test(p) && method === 'PUT') return (await tooMany(request, 'demoput', 60, 600)) ? slowDown() : await handleDemoUpdate(request, env, p.split('/')[3]);
+      if (p === '/api/review' && method === 'POST') return (await tooMany(request, 'review', 6, 3600)) ? slowDown() : await handleReviewCreate(request, env, ctx);
       if (p === '/api/orders' && method === 'POST') return (await tooMany(request, 'orders', 15, 600)) ? slowDown() : await handleOrders(request, env);
       if (p === '/api/track' && method === 'POST') return (await tooMany(request, 'track', 600, 600)) ? json({ ok: false }, { status: 429 }) : await handleTrack(request, env);
       if (p === '/api/ai-search' && method === 'POST') return (await tooMany(request, 'ai', 30, 600)) ? slowDown() : await handleAiSearch(request, env, ctx);
@@ -2669,6 +2731,7 @@ const handler = {
       if (p === '/admin/api/ar-cutout' && method === 'POST') return await handleArCutout(request, env);
       if (p === '/admin/api/import-url' && method === 'POST') return await handleImportUrl(request, env);
       if (p === '/admin/api/import-image' && method === 'POST') return await handleImportImage(request, env);
+      if (p === '/admin/api/reviews') return await handleReviewsAdmin(request, env);
       if (p === '/admin/api/import-apply' && method === 'POST') return await handleImportApply(request, env);
       if (p === '/admin/api/import-photos' && method === 'POST') return await handleImportPhotos(request, env);
       if (p.startsWith('/ar/') && (method === 'GET' || method === 'HEAD')) return await handleArGlb(request, env, ctx, p.slice(4));

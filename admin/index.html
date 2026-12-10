@@ -586,6 +586,21 @@ img,video,iframe,svg{max-width:100%;}
   .mnav button{flex-direction:row;justify-content:center;gap:6px;}
 }
 @media (hover:hover){ .st-card:hover,.wpick__item:hover,.chip:hover{border-color:#bbb;} }
+
+.rv-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.rv-stats div{background:var(--bg);border-radius:12px;padding:12px;text-align:center;}
+.rv-stats b{display:block;font-size:22px;}
+.rv-stats span{font-size:12px;color:var(--muted);}
+.rv-row{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;}
+.rv-row.is-new{border-color:#f5b301;box-shadow:0 0 0 1px #f5b301 inset;}
+.rv-row__top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;}
+.rv-row__top small{color:var(--muted);font-size:12px;}
+.rv-row p{font-size:14.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;}
+.rv-row p.muted{color:var(--muted);}
+.rv-row__who{font-size:13px;color:var(--muted);margin-top:6px;}
+.rv-row__act{display:flex;gap:6px;justify-content:flex-end;margin-top:8px;}
+.rvs{color:#f5b301;font-size:17px;letter-spacing:1px;}
+.rvs i{color:#dcdce0;font-style:normal;}
 </style>
 </head>
 <body>
@@ -716,7 +731,7 @@ const SCHEMAS = {
     title: 'Кнопки на главной', endpoint: 'buttons', icon: '🔘',
     fields: [
       { key: 'active', type: 'check', label: 'Показывать', default: true },
-      { key: 'type', type: 'select', label: 'Тип', options: [['menu','Открыть меню'],['link','Внешняя ссылка'],['tel','Позвонить'],['text','Страница с текстом'],['label','Подпись над ссылками (вид «как KamiQR»)']] },
+      { key: 'type', type: 'select', label: 'Тип', options: [['menu','Открыть меню'],['link','Внешняя ссылка'],['tel','Позвонить'],['text','Страница с текстом'],['feedback','Отзыв гостя (наша форма)'],['label','Подпись над ссылками (вид «как KamiQR»)']] },
       { key: 'style', type: 'select', label: 'Вид', options: [['primary','Основная (крупная)'],['outline','Обычная'],['wide','На всю ширину'],['text','Текстовая']] },
       { key: 'title_ru', type: 'text', label: 'Текст (рус)', required: true },
       { key: 'title_kk', type: 'text', label: 'Текст (қаз)' },
@@ -927,6 +942,7 @@ async function renderLeadsTab(c) {
 const TABS = [
   ['stats', '📊 Статистика'],
   ['design', '🎨 Дизайн'],
+  ['reviews', '⭐ Отзывы'],
   ['settings', '⚙️ Настройки'],
   ['categories', '🗂 Категории'],
   ['sections', '📑 Разделы'],
@@ -1004,6 +1020,7 @@ function renderTab() {
   if (state.tab === 'stop') return renderStopTab(c);
   if (state.tab === 'stats') return renderStatsTab(c);
   if (state.tab === 'design') return renderDesignTab(c);
+  if (state.tab === 'reviews') return renderReviewsTab(c);
   if (state.tab === 'settings') return renderSettingsTab(c);
   if (state.tab === 'menuItems') return renderMenuItemsTab(c);
   if (state.tab === 'badges') return renderBadgesTab(c);
@@ -2091,6 +2108,35 @@ function renderDesignTab(container) {
     btn.disabled = false;
   };
   drawGroups(); setMode(st.mode);
+}
+
+/* =========================================================
+   ОТЗЫВЫ ГОСТЕЙ
+   ========================================================= */
+async function renderReviewsTab(container) {
+  container.innerHTML = '<div class="panel"><p>Загрузка…</p></div>';
+  let d;
+  try { d = await api(`/reviews?restaurant=${state.slug}`); }
+  catch (err) { container.innerHTML = `<div class="panel"><p>Ошибка: ${esc(err.message)}</p></div>`; return; }
+  const stars = (n) => `<span class="rvs">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
+  const when = (t) => { const x = new Date(String(t).replace(' ', 'T') + 'Z'); return isNaN(x) ? t : x.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+  container.innerHTML = `
+    <div class="panel">
+      <div class="panel-head"><h2>⭐ Отзывы гостей</h2>${d.fresh ? '<button class="btn btn-outline btn-sm" id="rvAll">Отметить все прочитанными</button>' : ''}</div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Гости оставляют отзыв кнопкой на главном экране и внизу меню. Видите только вы. Если вы вошли в кабинет через Telegram — новые отзывы приходят туда сразу. Гостям с оценкой 4–5 мы предлагаем поделиться и в 2ГИС.</p>
+      <div class="rv-stats"><div><b>${d.avg || '—'}</b><span>средняя оценка</span></div><div><b>${d.total}</b><span>всего отзывов</span></div><div><b>${d.fresh}</b><span>новых</span></div></div>
+      ${d.list.length ? d.list.map((r) => `
+        <div class="rv-row${r.status === 'new' ? ' is-new' : ''}">
+          <div class="rv-row__top">${stars(r.rating)}<small>${esc(when(r.created_at))}${r.lang ? ' · ' + esc(r.lang.toUpperCase()) : ''}</small></div>
+          ${r.text ? `<p>${esc(r.text)}</p>` : '<p class="muted">Без текста</p>'}
+          ${r.name || r.phone ? `<div class="rv-row__who">${esc(r.name || '')}${r.phone ? ` · <a href="tel:${esc(r.phone)}">${esc(r.phone)}</a> · <a href="https://wa.me/${esc(r.phone.replace(/\\D/g, ''))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>` : ''}
+          <div class="rv-row__act">${r.status === 'new' ? `<button class="btn btn-outline btn-sm" data-rv-read="${r.id}">Прочитано</button>` : ''}<button class="btn btn-danger btn-sm" data-rv-del="${r.id}">Удалить</button></div>
+        </div>`).join('') : '<div class="empty">Отзывов пока нет. Кнопка «Оставить отзыв» уже есть внизу меню; на главный экран её можно добавить во вкладке «Кнопки» (тип «Отзыв гостя»).</div>'}
+    </div>`;
+  const all = document.getElementById('rvAll');
+  if (all) all.onclick = async () => { await api(`/reviews?restaurant=${state.slug}`, { method: 'PUT', body: {} }); renderReviewsTab(container); };
+  container.querySelectorAll('[data-rv-read]').forEach((b) => { b.onclick = async () => { await api(`/reviews?restaurant=${state.slug}&id=${b.dataset.rvRead}`, { method: 'PUT', body: {} }); renderReviewsTab(container); }; });
+  container.querySelectorAll('[data-rv-del]').forEach((b) => { b.onclick = async () => { if (!confirm('Удалить отзыв?')) return; await api(`/reviews?restaurant=${state.slug}&id=${b.dataset.rvDel}`, { method: 'DELETE' }); renderReviewsTab(container); }; });
 }
 
 /* =========================================================
