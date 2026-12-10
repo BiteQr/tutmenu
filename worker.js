@@ -404,6 +404,87 @@ async function filesOrigin(env) {
 }
 
 /* =========================================================
+   АВТО-РЕКОМЕНДАЦИИ «С этим берут» — для карточки блюда и корзины.
+   Раздел блюда определяет его роль (горячее, салат, напиток, десерт…), к нему подбираем то,
+   что обычно берут вместе: к шашлыку — гарнир, соус, салат и напиток; к десерту — кофе и чай и т. д.
+   Берём блюда с фото и в наличии; у каждого блюда свой набор, чтобы предложения не повторялись.
+   ========================================================= */
+const REC_ROLES = [
+  ['sauce', /соус|sauce|топпинг|дип/i],
+  ['side', /гарнир|side|картоф|фри\b|рис\b/i],
+  ['bread', /хлеб|лепёш|лепеш|bread|выпечк|самса|пирож/i],
+  ['dessert', /десерт|торт|сладк|мороженое|пирожн|чизкейк|dessert|cake|ice ?cream|выпечка/i],
+  ['hotdrink', /кофе|coffee|чай|tea|какао|латте|капучино|глинтвейн|горячие напит/i],
+  ['drink', /напит|лимонад|сок|смузи|шейк|коктейл|морс|компот|вод[аы]|drink|juice|smoothie|lemonade|cola|бар\b|пиво|вино|beer|wine|ice tea|ice coffee|айран|кумыс/i],
+  ['breakfast', /завтрак|breakfast|каш[аи]|сырник|блин|омлет|яичниц/i],
+  ['soup', /суп|soup|бульон|сорпа|лагман/i],
+  ['salad', /салат|salad|боул|bowl/i],
+  ['starter', /закуск|starter|snack|на компанию|ассорти|сет\b/i],
+  ['kids', /дет|kid/i],
+  ['main', /горяч|втор|шашлык|мангал|гриль|стейк|паст[аы]|пицц|бургер|wok|вок|плов|манты|национальн|восточн|узбек|европ|банкет|fast ?food|ролл|суши|сет|рыб|мяс|куриц|main|grill|pizza|pasta|burger|sushi|roll/i]
+];
+const REC_PLAN = {
+  main: ['side', 'sauce', 'salad', 'drink', 'dessert'],
+  soup: ['bread', 'salad', 'main', 'drink'],
+  salad: ['main', 'soup', 'drink'],
+  starter: ['main', 'drink', 'sauce'],
+  breakfast: ['hotdrink', 'drink', 'dessert'],
+  kids: ['drink', 'dessert'],
+  side: ['main', 'sauce'],
+  sauce: ['main', 'side'],
+  bread: ['soup', 'main'],
+  dessert: ['hotdrink', 'hotdrink', 'dessert'],
+  hotdrink: ['dessert', 'dessert', 'breakfast'],
+  drink: ['main', 'dessert', 'starter']
+};
+function recRole(text) {
+  for (const [role, re] of REC_ROLES) if (re.test(text)) return role;
+  return 'main';
+}
+async function autoRecommend(env, slug, { overwrite = false } = {}) {
+  const rows = (await env.DB.prepare(
+    `SELECT m.id, m.active, m.image, m.price, m.variants, m.recommendations, m.title_ru, s.title_ru AS sec, c.title_ru AS cat
+     FROM menu_items m JOIN sections s ON s.id = m.section_id LEFT JOIN categories c ON c.id = s.category_id
+     WHERE m.restaurant_id = ?1 AND s.active = 1`).bind(slug).all()).results;
+  const items = rows.map((r) => {
+    // роль по разделу, а если раздел общий («Новинки», «Хиты») — по категории и названию блюда
+    const by = recRole(r.sec || '');
+    const role = /новинк|хит|акци|популяр|new|hit/i.test(r.sec || '') ? recRole(`${r.title_ru} ${r.cat || ''}`) : (by === 'main' ? recRole(`${r.sec} ${r.cat || ''}`) : by);
+    return { ...r, role };
+  });
+  const pool = {};
+  items.filter((i) => i.active).forEach((i) => { (pool[i.role] = pool[i.role] || []).push(i); });
+  // сначала с фото — их охотнее добавляют из подсказки
+  Object.values(pool).forEach((list) => list.sort((a, b) => (b.image ? 1 : 0) - (a.image ? 1 : 0) || a.id - b.id));
+  const updates = [];
+  for (const it of items) {
+    if (!overwrite && it.recommendations) continue;
+    const plan = REC_PLAN[it.role] || REC_PLAN.main;
+    const picked = [];
+    plan.forEach((role, k) => {
+      const list = (pool[role] || []).filter((x) => x.id !== it.id && !picked.includes(x.id));
+      if (!list.length) return;
+      // у каждого блюда — своя «точка входа» в список, но среди первых (с фото)
+      const top = list.slice(0, Math.max(3, Math.min(8, list.length)));
+      picked.push(top[(it.id * 7 + k * 3) % top.length].id);
+    });
+    if (picked.length) updates.push(env.DB.prepare('UPDATE menu_items SET recommendations = ?2 WHERE id = ?1').bind(it.id, picked.slice(0, 5).join(',')));
+  }
+  for (let i = 0; i < updates.length; i += 80) await env.DB.batch(updates.slice(i, i + 80));
+  return updates.length;
+}
+/* POST /admin/api/auto-recs?restaurant=slug { overwrite } */
+async function handleAutoRecs(request, env) {
+  const url = new URL(request.url);
+  const slug = normId(url.searchParams.get('restaurant'));
+  if (!slug) return json({ error: 'no_restaurant' }, { status: 400 });
+  const auth = await authorize(env, request, slug);
+  if (!auth.ok) return json({ error: auth.error }, { status: auth.status });
+  const body = await request.json().catch(() => ({}));
+  return json({ ok: true, updated: await autoRecommend(env, slug, { overwrite: !!body.overwrite }) });
+}
+
+/* =========================================================
    ОТЗЫВЫ ГОСТЕЙ — свои, вместо формы чужого сервиса.
    POST /api/review (публично): оценка 1–5, текст, имя и телефон по желанию.
    Плохой отзыв приходит владельцу (Telegram), хороший — гостю предлагаем ещё и 2ГИС.
@@ -940,7 +1021,7 @@ function parseKamiQR(W) {
         const it = d.items[ref.itemId];
         if (!it) continue;
         const pr = it.prices || {};
-        const base = money(pr.primary && pr.primary.price);
+        let base = money(pr.primary && pr.primary.price);
         let variants = [];
         // Размеры/объёмы: основная цена + «другие»
         if (Array.isArray(pr.others) && pr.others.length) {
@@ -962,6 +1043,8 @@ function parseKamiQR(W) {
           const opts = (m.options || []).filter((o) => o.status !== 'hidden');
           if (opts.length) extra.push(`${cap(ru(m.header)) || 'Добавки'}: ${opts.map((o) => ru(o.label) + (Number(o.priceDelta) ? ` (+${money(o.priceDelta)} ₸)` : '')).join(', ')}`);
         }
+        // Один «вариант» без выбора — это просто цена (у них бывают пустые «другие размеры» с ценой 0)
+        if (variants.length === 1) { const only = variants[0]; variants = []; if (!base) base = only.price; }
         const sp = it.specs || {};
         const desc = kamiTr(Object.keys(sp.shortDesc || {}).length ? sp.shortDesc : sp.fullDesc, 'description');
         const tail = [extra.join('. '), sp.grams ? `${sp.grams} г` : ''].filter(Boolean).join(' · ');
@@ -1229,8 +1312,11 @@ async function handleImportApply(request, env) {
       'INSERT INTO promos (restaurant_id, sort, active, image, title_ru, title_kk, title_en) VALUES (?1, ?2, 1, ?3, ?4, ?5, ?6)'
     ).bind(slug, ps += 10, img(x.image), ...tr(x, 'title', 200))));
   }
+  // Сразу подбираем «С этим берут» для карточек и корзины (у новых блюд рекомендаций ещё нет)
+  let recs = 0;
+  try { recs = await autoRecommend(env, slug); } catch (err) { console.warn('auto-recs', String(err)); }
   const left = await importPhotosLeft(env, slug);
-  return json({ ok: true, categories: catIds.length, sections: secIds.length, items: items.length, buttons, photos: left.total });
+  return json({ ok: true, recs, categories: catIds.length, sections: secIds.length, items: items.length, buttons, photos: left.total });
 }
 
 /** Где ещё лежат ссылки на фото старого сервиса */
@@ -2447,7 +2533,7 @@ async function tgFlags(env) {
 /* ---------- что разрешено ролям ---------- */
 // owner и senior — всё (senior не трогает владельцев); manager — меню, фото, акции, бизнес-ланч, статистика (без настроек и команды);
 // stop — только включать/выключать блюда (кухня, бар)
-const MANAGER_SECTIONS = new Set(['categories', 'sections', 'menu-items', 'badges', 'promos', 'upload', 'import-menu', 'ar-cutout', 'hits', 'import-url', 'import-image', 'import-apply', 'import-photos', 'reviews']);
+const MANAGER_SECTIONS = new Set(['categories', 'sections', 'menu-items', 'badges', 'promos', 'upload', 'import-menu', 'ar-cutout', 'hits', 'import-url', 'import-image', 'import-apply', 'import-photos', 'reviews', 'auto-recs']);
 
 async function handleCabinetApi(request, env, p) {
   const method = request.method;
@@ -2651,6 +2737,7 @@ async function handleCabinetApi(request, env, p) {
   if (sub === '/import-url' && method === 'POST') return (await tooMany(request, 'cab-import-url', 30, 3600)) ? slowDown() : handleImportUrl(req2, env);
   if (sub === '/import-image' && method === 'POST') return handleImportImage(req2, env);
   if (sub === '/reviews') return handleReviewsAdmin(req2, env);
+  if (sub === '/auto-recs' && method === 'POST') return handleAutoRecs(req2, env);
   if (sub === '/import-apply' && method === 'POST') return (await tooMany(request, 'cab-import-apply', 20, 3600)) ? slowDown() : handleImportApply(req2, env);
   if (sub === '/import-photos' && method === 'POST') return handleImportPhotos(req2, env);
   return handleAdminApi(req2, env, segments);
@@ -2732,6 +2819,7 @@ const handler = {
       if (p === '/admin/api/import-url' && method === 'POST') return await handleImportUrl(request, env);
       if (p === '/admin/api/import-image' && method === 'POST') return await handleImportImage(request, env);
       if (p === '/admin/api/reviews') return await handleReviewsAdmin(request, env);
+      if (p === '/admin/api/auto-recs' && method === 'POST') return await handleAutoRecs(request, env);
       if (p === '/admin/api/import-apply' && method === 'POST') return await handleImportApply(request, env);
       if (p === '/admin/api/import-photos' && method === 'POST') return await handleImportPhotos(request, env);
       if (p.startsWith('/ar/') && (method === 'GET' || method === 'HEAD')) return await handleArGlb(request, env, ctx, p.slice(4));

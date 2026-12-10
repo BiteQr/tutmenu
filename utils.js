@@ -120,10 +120,28 @@ window.App = window.App || {};
   };
 
   /** Блокировка скролла body (для модалок и корзины) */
+  // Надёжно и на iPhone: страницу «замораживаем» на месте (position: fixed со сдвигом),
+  // иначе Safari прокручивает меню под открытой карточкой. При закрытии возвращаем ровно туда же.
   const locks = new Set();
+  let lockedY = 0;
   const lockScroll = (id, on) => {
+    const was = locks.size > 0;
     on ? locks.add(id) : locks.delete(id);
-    document.body.classList.toggle('is-locked', locks.size > 0);
+    const now = locks.size > 0;
+    if (now === was) return;
+    const b = document.body, root = document.documentElement;
+    if (now) {
+      lockedY = window.scrollY || root.scrollTop || 0;
+      b.style.top = `-${lockedY}px`;
+      b.classList.add('is-locked');
+    } else {
+      b.classList.remove('is-locked');
+      b.style.top = '';
+      const prev = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      window.scrollTo(0, lockedY);
+      root.style.scrollBehavior = prev;
+    }
   };
 
   /** Универсальные оверлеи (модалка акции, выбор варианта) */

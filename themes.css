@@ -537,9 +537,20 @@ html[data-menu-bg] .hits, html[data-menu-bg] .lunch { border-radius: var(--r-l, 
    — ленты (разделы, категории, витрина) листаются только вбок, карточки не «ползут» вверх-вниз;
    — длинные слова в заголовках переносятся, а не раздвигают экран.
    ========================================================= */
-html { overflow-x: hidden; overflow-x: clip; overscroll-behavior: none; background: var(--menu-bg-color, var(--bg)); }
-body { overscroll-behavior: none; max-width: 100%; }
+html { overscroll-behavior: none; background: var(--menu-bg-color, var(--bg)); }
+/* overflow-x только на body: так оно действует на весь экран и не ломает блокировку прокрутки под окнами */
+body { overscroll-behavior: none; max-width: 100%; overflow-x: hidden; }
 @supports (overflow: clip) { body { overflow-x: clip; } }
+body.is-locked { overflow: hidden; }
+/* Под открытым окном меню не листается: жест на затемнении никуда не уходит, внутри окна — только его прокрутка */
+.overlay { touch-action: none; overscroll-behavior: contain; }
+.overlay .overlay__panel { touch-action: pan-y; overscroll-behavior: contain; }
+.overlay .overlay__panel .hscroll, .overlay .detail-recs__row { touch-action: pan-x pan-y; }
+/* Карточка блюда открывается и закрывается плавно (масштаб + прозрачность), а не только миганием фона */
+.item-detail-overlay { transition: opacity .26s ease; }
+.item-detail-overlay .overlay__panel { transform: translateY(18px) scale(.96); opacity: 0; transition: transform .32s cubic-bezier(.2,.9,.25,1), opacity .22s ease; }
+.item-detail-overlay.is-open .overlay__panel { transform: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .item-detail-overlay .overlay__panel { transition: opacity .15s; transform: none; } }
 .hscroll, .pills, .stories, .detail-recs__row, html[data-style="showcase"] #sections .items {
   overflow-y: hidden; overscroll-behavior-x: contain; overscroll-behavior-y: auto; touch-action: pan-x pan-y;
 }

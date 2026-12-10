@@ -1369,6 +1369,7 @@ function renderMenuItemsTab(container) {
           <button class="btn btn-outline btn-sm" id="recompressBtn">⚡ Сжать фото и видео</button>
           <button class="btn btn-outline btn-sm" id="dedupBtn">🧹 Склеить дубликаты</button>
           <button class="btn btn-outline btn-sm" id="bulkSectionBtn">🔀 Массово поменять раздел</button>
+          <button class="btn btn-outline btn-sm" id="autoRecsBtn">✨ Подобрать «С этим берут»</button>
           <button class="btn btn-dark btn-sm" id="addBtn">+ Добавить блюдо</button>
         </div>
       </div>
@@ -1380,6 +1381,16 @@ function renderMenuItemsTab(container) {
   document.getElementById('bulkSectionBtn').onclick = openBulkSectionModal;
   document.getElementById('dedupBtn').onclick = openDedupModal;
   document.getElementById('recompressBtn').onclick = openRecompressModal;
+  document.getElementById('autoRecsBtn').onclick = async () => {
+    const empty = rows.filter((r) => !r.recommendations).length;
+    const overwrite = empty === 0 || confirm(`Подобрать рекомендации заново для всех ${rows.length} блюд? «ОК» — для всех (ручные тоже заменятся), «Отмена» — только для ${empty} блюд без рекомендаций.`);
+    try {
+      const r = await api(`/auto-recs?restaurant=${state.slug}`, { method: 'POST', body: { overwrite } });
+      await reloadTable('menuItems', 'menu-items');
+      toast(`Готово: рекомендации у ${r.updated} блюд — видно в карточке блюда и в корзине`);
+      renderTab();
+    } catch (err) { toast('Ошибка: ' + err.message); }
+  };
   wireMenuRowButtons(rows);
   wireMenuSortable();
 
@@ -2839,7 +2850,7 @@ async function impUrlSave(container, U) {
   U.busy = true; U.progress = 'Переношу категории, разделы и блюда…'; renderImportTab(container);
   try {
     const r = await api(`/import-apply?restaurant=${state.slug}`, { method: 'POST', body: { menu: d, replace: !!U.replace, design: !!U.design, skip } });
-    toast(`Перенесено: ${r.categories} категорий, ${r.sections} разделов, ${r.items} блюд, ${r.buttons} кнопок`);
+    toast(`Перенесено: ${r.categories} категорий, ${r.sections} разделов, ${r.items} блюд, ${r.buttons} кнопок, рекомендации — к ${r.recs || 0} блюдам`);
     await Promise.all([reloadTable('categories', 'categories'), reloadTable('sections', 'sections'), reloadTable('menuItems', 'menu-items'), reloadTable('buttons', 'buttons').catch(() => {})]);
     try { const s = await api(`/restaurants?restaurant=${state.slug}`); if (s && s.restaurant) Object.assign(state.settings, s.restaurant); } catch {}
     U.data = null; U.photosLeft = r.photos;
@@ -2944,6 +2955,7 @@ async function impSave(container) {
         added++; btn.textContent = `Добавляю… ${added} / ${total}`;
       }
     }
+    await api(`/auto-recs?restaurant=${state.slug}`, { method: 'POST', body: {} }).catch(() => {}); // «С этим берут» сразу
     await Promise.all([reloadTable('categories', 'categories'), reloadTable('sections', 'sections'), reloadTable('menuItems', 'menu-items')]);
     state.imp = null;
     toast(`Добавлено: ${added}. Фото и переводы — во вкладке «Блюда»`);
@@ -3745,6 +3757,7 @@ async function runImport() {
     }
   }
 
+  await api(`/auto-recs?restaurant=${state.slug}`, { method: 'POST', body: {} }).catch(() => {}); // «С этим берут» сразу
   await reloadTable('categories', 'categories');
   await reloadTable('sections', 'sections');
   await reloadTable('menuItems', 'menu-items');

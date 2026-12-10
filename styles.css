@@ -53,7 +53,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 a { color: inherit; -webkit-tap-highlight-color: transparent; }
 .item, .ai-card, .rec-card, .cat { -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-body.is-locked { overflow: hidden; }
+body.is-locked { overflow: hidden; position: fixed; left: 0; right: 0; width: 100%; }
 :focus-visible { outline: 2px solid var(--dark); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
