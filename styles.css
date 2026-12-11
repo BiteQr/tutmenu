@@ -1179,3 +1179,17 @@ html[data-mode="dark"]:root img.lz.is-slow:not(.is-loaded) { background-image: v
 }
 .item-detail-overlay .item-detail__media { overflow: hidden; }
 .item-detail-overlay .overlay__panel > *, .item-detail-overlay .promo-full__body > * { flex-shrink: 0; }
+
+/* Шапка на узких телефонах (до 400px): широкий логотип не наезжает на «назад» и на выбор языка —
+   у языка остаётся только флажок, колонки по краям одинаковые, логотип ужимается, если всё равно не влез. */
+.topbar { column-gap: 8px; }
+.topbar__brand { min-width: 0; max-width: 100%; }
+.topbar__logo { max-width: 100%; object-fit: contain; }
+@media (max-width: 400px) {
+  .topbar { grid-template-columns: 40px minmax(0, 1fr) 40px; }
+  .topbar > :last-child { justify-self: end; }
+  .topbar .topbar__brand { justify-self: center; }
+  .topbar .lang__btn { width: 36px; height: 36px; padding: 0; gap: 0; justify-content: center; border-radius: 50%; }
+  .topbar .lang__btn .lang__current, .topbar .lang__btn .lang__chev { display: none; }
+  .topbar .lang__btn .flag { width: 24px; height: 24px; margin: 0; }
+}
