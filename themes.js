@@ -37,7 +37,24 @@
     forum:     { name: 'Форум',     display: 'Forum',              body: 'Raleway',    dw: 400, italic: false, upper: true,  track: '.08em', gf: 'Forum&family=Raleway:wght@400;500;600' },
     spectral:  { name: 'Спектрал',  display: 'Spectral',           body: 'Golos Text', dw: 300, italic: false, upper: false, track: '-.01em', gf: 'Spectral:ital,wght@0,300;0,400;1,300&family=Golos+Text:wght@400;500;600' },
     lora:      { name: 'Лора',      display: 'Lora',               body: 'Inter',      dw: 500, italic: true,  upper: false, track: '0', gf: 'Lora:ital,wght@0,500;1,500&family=Inter:wght@400;500;600' },
-    unbounded: { name: 'Модерн',    display: 'Montserrat',         body: 'Onest',      dw: 700, italic: false, upper: false, track: '-.01em', gf: 'Montserrat:wght@500..800&family=Onest:wght@400;500;600' }
+    unbounded: { name: 'Модерн',    display: 'Montserrat',         body: 'Onest',      dw: 800, sans: true, italic: false, upper: false, track: '-.01em', gf: 'Montserrat:wght@500..800&family=Onest:wght@400;500;600' },
+    // ещё шрифты — у всех есть казахские буквы (ә ғ қ ң ө ұ ү һ і), проверено по файлам шрифтов
+    playfair:  { name: 'Плейфэр',   display: 'Playfair Display',   body: 'Golos Text', dw: 700, italic: false, upper: false, track: '-.01em', gf: 'Playfair+Display:ital,wght@0,600..800;1,600..800&family=Golos+Text:wght@400;500;600' },
+    garamond:  { name: 'Гарамонд',  display: 'EB Garamond',        body: 'Inter',      dw: 500, italic: true,  upper: false, track: '0', gf: 'EB+Garamond:ital,wght@0,500..700;1,500..700&family=Inter:wght@400..600' },
+    yeseva:    { name: 'Есева',     display: 'Yeseva One',         body: 'Raleway',    dw: 400, italic: false, upper: false, track: '0', gf: 'Yeseva+One&family=Raleway:wght@400;500;600' },
+    alice:     { name: 'Сказка',    display: 'Alice',              body: 'Lora',       dw: 400, italic: false, upper: false, track: '0', gf: 'Alice&family=Lora:wght@400;500;600' },
+    philosopher: { name: 'Философ', display: 'Philosopher',        body: 'PT Sans',    dw: 700, italic: false, upper: false, track: '0', gf: 'Philosopher:wght@400;700&family=PT+Sans:wght@400;700' },
+    gazeta:    { name: 'Газета',    display: 'PT Serif',           body: 'PT Sans',    dw: 700, italic: false, upper: false, track: '0', gf: 'PT+Serif:wght@400;700&family=PT+Sans:wght@400;700' },
+    slab:      { name: 'Брусок',    display: 'Roboto Slab',        body: 'Fira Sans',  dw: 700, italic: false, upper: false, track: '-.01em', gf: 'Roboto+Slab:wght@500..800&family=Fira+Sans:wght@400;500;600' },
+    geologica: { name: 'Геологика', display: 'Geologica',          body: 'Geologica',  dw: 700, italic: false, upper: false, track: '-.02em', sans: true, gf: 'Geologica:wght@400..800' },
+    rubik:     { name: 'Рубик',     display: 'Rubik',              body: 'Rubik',      dw: 700, italic: false, upper: false, track: '-.01em', sans: true, gf: 'Rubik:wght@400..800' },
+    techno:    { name: 'Техно',     display: 'Exo 2',              body: 'Exo 2',      dw: 800, italic: false, upper: false, track: '0', sans: true, gf: 'Exo+2:wght@400..800' },
+    narrow:    { name: 'Узкий',     display: 'Oswald',             body: 'Inter',      dw: 600, italic: false, upper: true,  track: '.02em', sans: true, gf: 'Oswald:wght@500..700&family=Inter:wght@400..700' },
+    soft:      { name: 'Мягкий',    display: 'Nunito',             body: 'Nunito',     dw: 800, italic: false, upper: false, track: '0', sans: true, gf: 'Nunito:wght@400..900' },
+    comfortaa: { name: 'Кругляш',   display: 'Comfortaa',          body: 'Nunito',     dw: 700, italic: false, upper: false, track: '0', sans: true, gf: 'Comfortaa:wght@500..700&family=Nunito:wght@400..700' },
+    lobster:   { name: 'Лобстер',   display: 'Lobster',            body: 'PT Sans',    dw: 400, italic: false, upper: false, track: '0', script: true, gf: 'Lobster&family=PT+Sans:wght@400;700' },
+    pacifico:  { name: 'Пасифико',  display: 'Pacifico',           body: 'Nunito',     dw: 400, italic: false, upper: false, track: '0', script: true, gf: 'Pacifico&family=Nunito:wght@400..800' },
+    hand:      { name: 'От руки',   display: 'Caveat',             body: 'Golos Text', dw: 700, italic: false, upper: false, track: '0', script: true, gf: 'Caveat:wght@500..700&family=Golos+Text:wght@400;500;600' }
   };
 
   /* Готовые темы */
@@ -131,7 +148,7 @@
     set('--panel', p.dark ? p.surface : '#ffffff');
     // Классический шрифт — системный, как в основном дизайне; иначе — пара шрифтов темы
     if (f.body) set('--font', `'${f.body}', -apple-system, 'Segoe UI', Roboto, sans-serif`); else el.style.removeProperty('--font');
-    set('--font-display', f.body ? `'${f.display}', Georgia, serif` : `"Montserrat", var(--font)`);
+    set('--font-display', f.body ? `'${f.display}', ${f.sans ? '-apple-system, Arial, sans-serif' : f.script ? 'cursive' : 'Georgia, serif'}` : `"Montserrat", var(--font)`);
     set('--display-weight', String(f.dw));
     set('--display-case', f.upper ? 'uppercase' : 'none');
     set('--display-track', f.track);

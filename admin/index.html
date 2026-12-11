@@ -521,6 +521,11 @@ form.is-dirty .savebar__hint{display:block;}
 .st-card__sw{display:flex;gap:4px;}
 .st-card__sw i{flex:1;height:14px;border-radius:4px;}
 .st-card__dot{display:block;width:100%;aspect-ratio:1;border-radius:50%;}
+/* «Свой цвет»: карточка с палитрой — нажал, открылся выбор любого цвета, превью меняется сразу */
+.st-card--pick{position:relative;cursor:pointer;}
+.st-card--pick input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;}
+.st-card__dot--pick{display:grid;place-items:center;font-size:26px;background:conic-gradient(from 0deg,#ff3b30,#ff9500,#ffcc00,#34c759,#00c7be,#007aff,#5856d6,#af52de,#ff2d55,#ff3b30);}
+.st-card__dot--pick i{width:46%;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 3px #fff,0 2px 8px rgba(0,0,0,.25);}
 .st-foot{display:flex;align-items:center;gap:8px;}
 .st-mode{display:flex;padding:3px;border-radius:10px;background:var(--bg);margin-right:auto;}
 .st-mode button{height:34px;padding:0 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);}
@@ -1965,8 +1970,8 @@ const COLOR_SWATCHES = ['#1c1c1e', '#4d1d15', '#7a1f2b', '#c2410c', '#d9a441', '
    «Списком»: все варианты сеткой, как в конструкторе. Ничего не сохраняется, пока не нажал «Сохранить».
    ========================================================= */
 const ST_GROUPS = {
-  welcome: [['wstyle', 'Вид'], ['wbg', 'Фон'], ['brand', 'Логотип']],
-  menu: [['theme', 'Тема'], ['style', 'Раскладка'], ['fonts', 'Шрифт'], ['palette', 'Цвета'], ['accent', 'Акцент'], ['mbg', 'Фон меню']]
+  welcome: [['wstyle', 'Вид'], ['wbg', 'Фон'], ['brand', 'Логотип'], ['fonts', 'Шрифт'], ['accent', 'Цвет']],
+  menu: [['theme', 'Тема'], ['style', 'Раскладка'], ['fonts', 'Шрифт'], ['palette', 'Цвета'], ['accent', 'Цвет кнопок'], ['mbg', 'Фон меню']]
 };
 function stOptions(kind) {
   const T = window.TMThemes || { THEMES: {}, STYLES: {}, FONTS: {}, PALETTES: {} };
@@ -1987,13 +1992,15 @@ function stOptions(kind) {
       html: `<span class="st-card__font" style="font-family:'${f.display}',serif;${f.italic ? 'font-style:italic;' : ''}${f.upper ? 'text-transform:uppercase;letter-spacing:.06em;' : ''}font-weight:${f.dw}">Меню<small style="font-family:'${f.body || f.display}',sans-serif">Салат Цезарь · 2 900 ₸</small></span>` }));
     case 'palette': return Object.entries(T.PALETTES).map(([id, p]) => ({ v: id, name: p.name, note: p.dark ? 'тёмная' : 'светлая',
       html: `<span class="st-card__pal" style="background:${p.bg};color:${p.text}"><b>Аа</b><i style="background:${p.accent}"></i>${sw([p.surface, p.muted, p.accent])}</span>` }));
-    case 'accent': return [{ v: '', name: 'Из палитры', note: 'Цвет темы', html: '<span class="st-card__dot" style="background:conic-gradient(#d9a441,#4d1d15,#1d4ed8,#3d5537,#d9a441)"></span>' },
+    case 'accent': return [stPick('accent'), { v: '', name: 'Из темы', note: 'Цвет темы', html: '<span class="st-card__dot" style="background:conic-gradient(#d9a441,#4d1d15,#1d4ed8,#3d5537,#d9a441)"></span>' },
       ...COLOR_SWATCHES.map((c) => ({ v: c, name: c, note: '', html: `<span class="st-card__dot" style="background:${c}"></span>` }))];
-    case 'mbg': return [{ v: '', name: 'Без фона', note: 'Как у темы', html: '<span class="st-card__dot" style="background:#fff;box-shadow:inset 0 0 0 1px #ddd"></span>' },
+    case 'mbg': return [stPick('mbg'), { v: '', name: 'Без фона', note: 'Как у темы', html: '<span class="st-card__dot" style="background:#fff;box-shadow:inset 0 0 0 1px #ddd"></span>' },
       ...['#f5f0e6', '#fff7ed', '#eef2f0', '#f1f5f9', '#fde8e8', '#1c1c1e', '#2b0f14', '#0f1626', '#14241c'].map((c) => ({ v: c, name: c, note: '', html: `<span class="st-card__dot" style="background:${c}"></span>` }))];
   }
   return [];
 }
+/* Карточка «Свой цвет» — любой цвет палитрой. Значение подставляется при отрисовке (см. drawRail). */
+function stPick(kind) { return { pick: kind, v: '', name: 'Свой цвет', note: 'Любой — палитрой', html: '<span class="st-card__dot st-card__dot--pick"><i></i></span>' }; }
 function stGet(st, kind) {
   const d = st.design;
   return { wstyle: d.welcomeStyle || '', wbg: d.welcomeBg || 'photo', brand: d.brand || '', theme: d.theme || '', style: d.style || '', fonts: d.fonts || '',
@@ -2063,14 +2070,29 @@ function renderDesignTab(container) {
     const rail = document.getElementById('stRail');
     const opts = stOptions(st.group), cur = stGet(st, st.group);
     rail.className = 'st-rail' + (st.mode === 'grid' ? ' is-grid' : '');
-    rail.innerHTML = opts.map((o) => `<button type="button" class="st-card${o.v === cur ? ' is-on' : ''}" data-v="${esc(o.v)}">${o.html}<b>${esc(o.name)}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</button>`).join('');
+    // свой цвет: если выбранного цвета нет среди готовых — он показан на карточке «Свой цвет»
+    const custom = /^#[0-9a-f]{6}$/i.test(cur || '') && !opts.some((o) => !o.pick && o.v.toLowerCase() === cur.toLowerCase()) ? cur : '';
+    rail.innerHTML = opts.map((o) => o.pick
+      ? `<label class="st-card st-card--pick${custom ? ' is-on' : ''}" data-v="${esc(custom)}" data-pick="1"><span class="st-card__dot st-card__dot--pick"><i style="background:${custom || '#ffffff'}"></i></span><b>${esc(custom || o.name)}</b><small>${esc(o.note)}</small><input type="color" value="${custom || (/^#[0-9a-f]{6}$/i.test(cur || '') ? cur : '#c2410c')}" aria-label="Выбрать свой цвет"></label>`
+      : `<button type="button" class="st-card${o.v === cur && !custom ? ' is-on' : ''}" data-v="${esc(o.v)}">${o.html}<b>${esc(o.name)}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</button>`).join('');
+    const pickCard = rail.querySelector('.st-card--pick');
+    if (pickCard) {
+      const inp = pickCard.querySelector('input'); let raf = 0;
+      const live = () => {
+        const v = inp.value;
+        pickCard.dataset.v = v; pickCard.querySelector('i').style.background = v; pickCard.querySelector('b').textContent = v;
+        rail.querySelectorAll('.st-card').forEach((c) => c.classList.toggle('is-on', c === pickCard));
+        cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { stSet(st, st.group, v); push(); dirty(); });
+      };
+      inp.addEventListener('input', live); inp.addEventListener('change', live);
+    }
     const pick = (btn, scroll) => {
-      if (!btn) return;
+      if (!btn || (btn.dataset.pick && !btn.dataset.v)) return;   // «Свой цвет» без выбранного цвета — ничего не меняем
       rail.querySelectorAll('.st-card').forEach((c) => c.classList.toggle('is-on', c === btn));
       if (stGet(st, st.group) !== btn.dataset.v) { stSet(st, st.group, btn.dataset.v); push(); dirty(); }
       if (scroll && st.mode === 'swipe') { lock = true; btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); setTimeout(() => { lock = false; }, 450); }
     };
-    rail.querySelectorAll('.st-card').forEach((c) => { c.onclick = () => pick(c, true); });
+    rail.querySelectorAll('.st-card:not(.st-card--pick)').forEach((c) => { c.onclick = () => pick(c, true); });
     if (st.mode === 'swipe') {
       const on = rail.querySelector('.st-card.is-on') || rail.querySelector('.st-card');
       lock = true; if (on) rail.scrollLeft = on.offsetLeft - (rail.clientWidth - on.offsetWidth) / 2; setTimeout(() => { lock = false; }, 60);
