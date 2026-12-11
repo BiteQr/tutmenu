@@ -883,18 +883,21 @@ html[data-design] .hits__title { font-weight: var(--display-weight); text-transf
 /* friendly — кофейни и детские меню: тёплый акцент, круглый шрифт, крупные скругления */
 :root[data-preset="friendly"] {
   --dark: #ff7a45;
-  --font-display: 'Fredoka', var(--font);
+  --font-display: 'Nunito', var(--font);
   --r-s: 14px; --r: 20px; --r-l: 26px; --r-xl: 30px;
 }
 
 /* bold — бары и стрит-фуд: яркий акцент, плотный крупный шрифт, прямые углы */
 :root[data-preset="bold"] {
   --dark: #d81e3d;
-  --font-display: 'Bebas Neue', var(--font);
+  --font-display: 'Oswald', var(--font);
   --r-s: 2px; --r: 2px; --r-l: 2px; --r-xl: 2px; --pill: 2px;
 }
 :root[data-preset="bold"] .section__title,
 :root[data-preset="bold"] .welcome__name { letter-spacing: .02em; }
+/* Oswald вместо Bebas Neue (в Bebas нет казахских букв) — заголовки заглавными, как было */
+:root[data-preset="bold"] .section__title, :root[data-preset="bold"] .welcome__name,
+:root[data-preset="bold"] .promo-full__title, :root[data-preset="bold"] .topbar__name { text-transform: uppercase; }
 
 /* ===== Умный поиск (ИИ) ===== */
 .ai-pick { margin: 0 0 16px; }

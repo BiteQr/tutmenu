@@ -32,12 +32,12 @@
   /* Пары шрифтов — все с казахскими буквами (кириллица-расширенная) */
   const FONTS = {
     classic:   { name: 'Классика',  display: 'Montserrat',         body: '',           dw: 800, italic: false, upper: false, track: '0', gf: 'Montserrat:wght@600;700;800' },
-    cormorant: { name: 'Гарамон',   display: 'Cormorant Garamond', body: 'Manrope',    dw: 600, italic: true,  upper: false, track: '0', gf: 'Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Manrope:wght@400;500;600;700' },
+    cormorant: { name: 'Гарамон',   display: 'Cormorant Garamond', body: 'Onest',      dw: 600, italic: true,  upper: false, track: '0', gf: 'Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Onest:wght@400;500;600;700' },
     prata:     { name: 'Прата',     display: 'Prata',              body: 'Montserrat', dw: 400, italic: false, upper: false, track: '0', gf: 'Prata&family=Montserrat:wght@400;500;600' },
     forum:     { name: 'Форум',     display: 'Forum',              body: 'Raleway',    dw: 400, italic: false, upper: true,  track: '.08em', gf: 'Forum&family=Raleway:wght@400;500;600' },
     spectral:  { name: 'Спектрал',  display: 'Spectral',           body: 'Golos Text', dw: 300, italic: false, upper: false, track: '-.01em', gf: 'Spectral:ital,wght@0,300;0,400;1,300&family=Golos+Text:wght@400;500;600' },
     lora:      { name: 'Лора',      display: 'Lora',               body: 'Inter',      dw: 500, italic: true,  upper: false, track: '0', gf: 'Lora:ital,wght@0,500;1,500&family=Inter:wght@400;500;600' },
-    unbounded: { name: 'Модерн',    display: 'Unbounded',          body: 'Onest',      dw: 500, italic: false, upper: false, track: '-.01em', gf: 'Unbounded:wght@400;500&family=Onest:wght@400;500;600' }
+    unbounded: { name: 'Модерн',    display: 'Montserrat Alternates', body: 'Onest', dw: 600, italic: false, upper: false, track: '-.01em', gf: 'Montserrat+Alternates:wght@500;600;700&family=Onest:wght@400;500;600' }
   };
 
   /* Готовые темы */
