@@ -664,6 +664,9 @@
 
   function onScroll() {
     if (root.hidden) return;
+    // Открыта карточка/окно: страница под ним «заморожена» (body fixed, scrollY = 0, высота = экран) —
+    // по этим числам меню решило бы, что мы в самом низу, и переключило разделы на последний («Десерты»)
+    if (document.body.classList.contains('is-locked')) return;
     els.fabTop.classList.toggle('is-hidden', window.scrollY < 500);
     if (Date.now() < spyLockUntil) return;
 
