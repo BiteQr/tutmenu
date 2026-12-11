@@ -37,7 +37,7 @@
     forum:     { name: 'Форум',     display: 'Forum',              body: 'Raleway',    dw: 400, italic: false, upper: true,  track: '.08em', gf: 'Forum&family=Raleway:wght@400;500;600' },
     spectral:  { name: 'Спектрал',  display: 'Spectral',           body: 'Golos Text', dw: 300, italic: false, upper: false, track: '-.01em', gf: 'Spectral:ital,wght@0,300;0,400;1,300&family=Golos+Text:wght@400;500;600' },
     lora:      { name: 'Лора',      display: 'Lora',               body: 'Inter',      dw: 500, italic: true,  upper: false, track: '0', gf: 'Lora:ital,wght@0,500;1,500&family=Inter:wght@400;500;600' },
-    unbounded: { name: 'Модерн',    display: 'Montserrat Alternates', body: 'Onest', dw: 600, italic: false, upper: false, track: '-.01em', gf: 'Montserrat+Alternates:wght@500;600;700&family=Onest:wght@400;500;600' }
+    unbounded: { name: 'Модерн',    display: 'Montserrat',         body: 'Onest',      dw: 700, italic: false, upper: false, track: '-.01em', gf: 'Montserrat:wght@500..800&family=Onest:wght@400;500;600' }
   };
 
   /* Готовые темы */
