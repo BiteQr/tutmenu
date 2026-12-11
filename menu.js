@@ -1125,6 +1125,7 @@
         ${badgesHTML(it.badges)}
         <h3 class="promo-full__title">${esc(title)}</h3>
         ${desc ? `<p class="promo-full__desc">${esc(desc)}</p>` : ''}
+        <div class="item-detail__grow"></div>
         ${hasVariants ? `
           <div class="sheet__list" style="padding:0;margin-top:18px;">
             ${it.variants.map((v, i) => `

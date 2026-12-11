@@ -1157,3 +1157,16 @@ html[data-mode="dark"]:root img.lz.is-slow:not(.is-loaded) { background-image: v
 .hit__media:has(img.lz:not(.is-loaded))::after { opacity: 0; }
 .hit__num { transition: opacity .35s ease .15s, transform .35s ease .15s; }
 .hit__media:has(img.lz:not(.is-loaded)) .hit__num { opacity: 0; transform: translateY(6px); transition: none; }
+
+/* Карточка блюда — всегда одного размера: короткая (без описания и подсказок) не «сжимается» в маленькое окошко.
+   Высота — почти весь видимый экран, но не больше 780px (на планшете/ноутбуке не растягивается до потолка).
+   Кнопка «Добавить» уходит вниз карточки; если содержимого много — она «прилипает» к низу, как раньше. */
+.item-detail-overlay .overlay__panel {
+  height: min(calc(100vh - 24px), 780px);
+  height: min(calc(100dvh - 24px), 780px);
+  display: flex; flex-direction: column;
+}
+.item-detail-overlay .overlay__content { flex: 1 0 auto; display: flex; flex-direction: column; }
+.item-detail-overlay .item-detail__media { flex: none; }
+.item-detail-overlay .promo-full__body { flex: 1 0 auto; display: flex; flex-direction: column; }
+.item-detail-overlay .item-detail__grow { flex: 1 1 auto; }

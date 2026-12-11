@@ -285,6 +285,15 @@ async function handleMenu(request, env) {
     env.DB.prepare('SELECT * FROM badges WHERE restaurant_id = ? AND active = 1 ORDER BY sort').bind(slug).all()
   ]);
   const badgeMap = new Map(badges.results.map((b) => [String(b.id), b]));
+  // «С этим берут» ставятся сами: если у меню ещё ни одной подсказки (новое заведение, старый импорт),
+  // подбираем их один раз при первом открытии меню и сразу отдаём гостю. Дальше владелец правит в админке.
+  if (items.results.length >= 4 && !items.results.some((r) => r.recommendations)) {
+    try {
+      const recMap = new Map();
+      await autoRecommend(env, slug, { map: recMap });
+      items.results.forEach((r) => { if (recMap.has(String(r.id))) r.recommendations = recMap.get(String(r.id)); });
+    } catch (e) { /* подсказки не обязательны — меню отдаём в любом случае */ }
+  }
 
   const settings = {
     name: restaurant.name,
@@ -441,7 +450,7 @@ function recRole(text) {
   for (const [role, re] of REC_ROLES) if (re.test(text)) return role;
   return 'main';
 }
-async function autoRecommend(env, slug, { overwrite = false } = {}) {
+async function autoRecommend(env, slug, { overwrite = false, ids = null, map = null } = {}) {
   const rows = (await env.DB.prepare(
     `SELECT m.id, m.active, m.image, m.price, m.variants, m.recommendations, m.title_ru, s.title_ru AS sec, c.title_ru AS cat
      FROM menu_items m JOIN sections s ON s.id = m.section_id LEFT JOIN categories c ON c.id = s.category_id
@@ -459,6 +468,7 @@ async function autoRecommend(env, slug, { overwrite = false } = {}) {
   const updates = [];
   for (const it of items) {
     if (!overwrite && it.recommendations) continue;
+    if (ids && !ids.includes(Number(it.id))) continue;
     const plan = REC_PLAN[it.role] || REC_PLAN.main;
     const picked = [];
     plan.forEach((role, k) => {
@@ -468,7 +478,10 @@ async function autoRecommend(env, slug, { overwrite = false } = {}) {
       const top = list.slice(0, Math.max(3, Math.min(8, list.length)));
       picked.push(top[(it.id * 7 + k * 3) % top.length].id);
     });
-    if (picked.length) updates.push(env.DB.prepare('UPDATE menu_items SET recommendations = ?2 WHERE id = ?1').bind(it.id, picked.slice(0, 5).join(',')));
+    if (!picked.length) continue;
+    const csv = picked.slice(0, 5).join(',');
+    if (map) map.set(String(it.id), csv);
+    updates.push(env.DB.prepare('UPDATE menu_items SET recommendations = ?2 WHERE id = ?1').bind(it.id, csv));
   }
   for (let i = 0; i < updates.length; i += 80) await env.DB.batch(updates.slice(i, i + 80));
   return updates.length;
@@ -926,6 +939,10 @@ async function handleAdminApi(request, env, segments) {
     const res = await env.DB.prepare(
       `INSERT INTO ${def.table} (restaurant_id${cols.length ? ', ' + cols.join(', ') : ''}) VALUES (?${cols.length ? ', ' + placeholders : ''})`
     ).bind(slug, ...cols.map((c) => toSql(body[c]))).run();
+    // Новое блюдо — сразу с подсказками «С этим берут», если владелец не выбрал их сам
+    if (section === 'menu-items' && !(Array.isArray(body.recommendations) ? body.recommendations.length : String(body.recommendations || '').trim())) {
+      try { await autoRecommend(env, slug, { ids: [Number(res.meta.last_row_id)] }); } catch (e) { /* не критично */ }
+    }
     return json({ ok: true, id: res.meta.last_row_id });
   }
 
