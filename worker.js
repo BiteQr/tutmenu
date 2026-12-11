@@ -1,4 +1,5 @@
 import { handleNaz } from './naz.js';
+import './themes.js';   // TMThemes (дизайны и шрифты) — та же логика, что в браузере
 /* =========================================================
    ОБЩИЕ ХЕЛПЕРЫ
    ========================================================= */
@@ -1823,6 +1824,29 @@ function seoUrls(rest, url) {
   return { origin, canonical, abs };
 }
 
+/* Кэш файлов сайта. Скрипты и стили на странице меню получают адрес с номером выкладки: /v/<версия>/menu.js.
+   Такой адрес никогда не меняется, поэтому браузер хранит файл год и при повторном заходе не спрашивает сервер.
+   После новой выкладки номер другой — гости сразу получают свежие файлы. Обычные адреса (/menu.js) работают как раньше. */
+function assetVersion(env) {
+  const id = env.CF_VERSION && env.CF_VERSION.id;
+  return id ? String(id).replace(/[^a-z0-9-]/gi, '').slice(0, 12) : '';
+}
+function versioned(path, ver) {
+  if (!ver || !path || /^(https?:)?\/\//i.test(path) || path.startsWith('data:') || path.startsWith('/v/')) return '';
+  const clean = path.replace(/^\.?\//, '').split('?')[0];
+  return /^[a-z0-9_\-/.]+\.(js|css)$/i.test(clean) && !clean.includes('..') ? `/v/${ver}/${clean}` : '';
+}
+async function serveVersionedAsset(request, env, url) {
+  const m = url.pathname.match(/^\/v\/([a-z0-9-]{1,40})\/(.+)$/i);
+  if (!m || m[2].includes('..')) return new Response('Not found', { status: 404 });
+  const res = await env.ASSETS.fetch(new Request(new URL('/' + m[2], url).toString(), { headers: request.headers }));
+  if (!res.ok) return res;
+  const out = new Response(res.body, res);
+  // Чужая/старая версия (кто-то открыл страницу до выкладки) — отдаём текущий файл, но не храним надолго
+  out.headers.set('cache-control', m[1] === assetVersion(env) ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
+  return out;
+}
+
 async function serveIndexWithSeo(request, env, url) {
   const page = await env.ASSETS.fetch(new Request(new URL('/', url).toString(), { headers: request.headers }));
   if (!page.ok || !(page.headers.get('content-type') || '').includes('text/html')) return page;
@@ -1871,8 +1895,20 @@ async function serveIndexWithSeo(request, env, url) {
       <ul>${bySec.get(String(sec.id)).map((it) => `<li>${escHtml(it.title_ru)}${it.price ? ' — ' + money(it.price) : ''}${it.description_ru ? '. ' + escHtml(String(it.description_ru).slice(0, 160)) : ''}</li>`).join('')}</ul>`).join('');
   const noscript = `<noscript><main class="seo-menu"><h1>${escHtml(title)}</h1><p>${escHtml(desc)}</p>${menuHtml}</main></noscript>`;
 
+  // Шрифты дизайна — сразу в <head>: браузер качает их параллельно со скриптами, текст не перескакивает
+  let fontLink = '';
+  try {
+    const design = rest.design ? JSON.parse(rest.design) : null;
+    const preset = ['modern', 'premium', 'friendly', 'bold'].includes(rest.theme) ? rest.theme : 'modern';
+    const href = escHtml(globalThis.TMThemes.fontHref(design, preset));
+    fontLink = `<link rel="preload" as="style" href="${href}"><link rel="stylesheet" href="${href}">`;
+  } catch (e) { /* без шрифтов страница всё равно откроется — скрипты догрузят их сами */ }
+  const ver = assetVersion(env);
   const out = new HTMLRewriter()
     .on('html', { element(el) { el.setAttribute('lang', 'ru'); } })
+    .on('link[rel="preconnect"][crossorigin]', { element(el) { if (fontLink) el.after(fontLink, { html: true }); } })
+    .on('script[src]', { element(el) { const v = versioned(el.getAttribute('src'), ver); if (v) el.setAttribute('src', v); } })
+    .on('link[rel="stylesheet"][href]', { element(el) { const v = versioned(el.getAttribute('href'), ver); if (v) el.setAttribute('href', v); } })
     .on('title', { element(el) { el.setInnerContent(title); } })
     .on('head', { element(el) { el.append(head, { html: true }); } })
     .on('body', { element(el) { el.prepend(noscript, { html: true }); } })
@@ -2816,6 +2852,7 @@ const handler = {
     }
 
     try {
+      if (p.startsWith('/v/') && (method === 'GET' || method === 'HEAD')) return await serveVersionedAsset(request, env, url);
       if (p === '/api/menu' && method === 'GET') {
         const did = (url.searchParams.get('id') || '').toLowerCase();
         if (did.startsWith('demo:')) return await handleDemoMenu(request, env, did.slice(5).replace(/[^a-z0-9-]/g, ''));

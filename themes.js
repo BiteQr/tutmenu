@@ -85,13 +85,34 @@
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 0.6 ? '#111111' : '#ffffff';
   }
 
-  const loaded = new Set();
-  function loadFonts(doc, key) {
-    if (loaded.has(key)) return;
-    loaded.add(key);
+  /* Шрифты: одна ссылка на Google Fonts со всем, что нужно странице. Её же сервер вставляет в <head> заранее
+     (worker.js берёт эту функцию отсюда), поэтому браузер начинает качать шрифт сразу, а не после скриптов,
+     и текст не «прыгает». Inter — переменный (один файл на все толщины). */
+  const INTER = 'Inter:wght@400..800';
+  const LEGACY_GF = {
+    modern: '', premium: '&family=Playfair+Display:wght@600..700',
+    friendly: '&family=Nunito:wght@600..800', bold: '&family=Oswald:wght@500..600'
+  };
+  function hasTheme(design) {
+    return !!(design && typeof design === 'object' && (design.theme || design.style || design.palette || design.fonts));
+  }
+  function fontHref(design, preset) {
+    let gf;
+    if (hasTheme(design)) {
+      const f = FONTS[resolve(design).fonts];
+      gf = f.body ? f.gf : `${INTER}&family=${f.gf}`;   // без своего текстового шрифта — системный/Inter
+    } else {
+      gf = `${INTER}&family=Montserrat:wght@500..800${LEGACY_GF[preset] || ''}`;
+    }
+    return `https://fonts.googleapis.com/css2?family=${gf}&display=swap`;
+  }
+  function ensureFonts(doc, design, preset) {
+    doc = doc || document;
+    const href = fontHref(design, preset);
+    if ([...doc.querySelectorAll('link[rel="stylesheet"]')].some((l) => l.getAttribute('href') === href)) return;
     const l = doc.createElement('link');
     l.rel = 'stylesheet';
-    l.href = `https://fonts.googleapis.com/css2?family=${FONTS[key].gf}&display=swap`;
+    l.href = href;
     doc.head.appendChild(l);
   }
 
@@ -123,9 +144,9 @@
     el.dataset.welcome = pick(WELCOMES, (design || {}).welcomeStyle, 'classic');
     const meta = doc.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', p.bg);
-    loadFonts(doc, r.fonts);
+    ensureFonts(doc, design);
     return r;
   }
 
-  root.TMThemes = { STYLES, PALETTES, FONTS, THEMES, WELCOMES, resolve, apply, contrastOn };
+  root.TMThemes = { STYLES, PALETTES, FONTS, THEMES, WELCOMES, resolve, apply, contrastOn, fontHref, ensureFonts, hasTheme };
 })(typeof window !== 'undefined' ? window : globalThis);

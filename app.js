@@ -110,6 +110,7 @@
     ['design', 'mode', 'style', 'palette'].forEach((k) => delete document.documentElement.dataset[k]);
     const preset = VALID_PRESETS.includes(s.theme) ? s.theme : 'modern';
     document.documentElement.dataset.preset = preset;
+    if (window.TMThemes) TMThemes.ensureFonts(document, null, preset);
 
     const accent = String((design && design.accent) || s.accentColor || '').trim();
     if (/^#[0-9a-f]{6}$/i.test(accent)) document.documentElement.style.setProperty('--dark', accent);
