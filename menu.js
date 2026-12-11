@@ -514,13 +514,28 @@
      --------------------------------------------------------- */
   const stickyOffset = () => els.topbar.offsetHeight + els.searchBar.offsetHeight + els.pills.offsetHeight + 8;
 
-  function scrollToEl(el, smooth = true) {
+  function scrollToEl(el, smooth = true, settle = true) {
     // прыжок к разделу: карточки цели и следующего раздела показываем сразу, без ожидания проявления
     const sec = el.closest ? (el.closest('.section') || el) : el;
     [sec, sec && sec.nextElementSibling].forEach((x) => x && $$('.reveal', x).concat(x.classList && x.classList.contains('reveal') ? [x] : []).forEach((r) => r.classList.add('is-in')));
-    const top = el.getBoundingClientRect().top + window.scrollY - stickyOffset();
-    spyLockUntil = Date.now() + 900;
-    window.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+    const go = (sm) => window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - stickyOffset()), behavior: sm ? 'smooth' : 'auto' });
+    // scroll-spy молчит всю прокрутку (длинный путь на планшете идёт дольше секунды)
+    spyLockUntil = Date.now() + 2500;
+    go(smooth);
+    // Когда прокрутка закончилась: картинки выше могли догрузиться и сдвинуть страницу — доводим точно,
+    // чтобы заголовок раздела не уезжал под шапку. Если гость сам увёл страницу далеко — не мешаем.
+    if (!settle) return;
+    let done = false;
+    const fix = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('scrollend', fix);
+      const d = el.getBoundingClientRect().top - stickyOffset();
+      if (Math.abs(d) > 4 && Math.abs(d) < 400) go(false);
+      spyLockUntil = Date.now() + 200;
+    };
+    if ('onscrollend' in window) window.addEventListener('scrollend', fix);
+    setTimeout(fix, smooth ? 1800 : 80);
   }
 
   /** Горизонтально подкрутить ленту, чтобы элемент был виден */
@@ -694,7 +709,7 @@
     if (els.search.value) { els.search.value = ''; applySearch(); }
     const el = document.getElementById('item-' + id);
     if (!el) return;
-    scrollToEl(el);
+    scrollToEl(el, true, false);
     // докручиваем так, чтобы блюдо оказалось по центру, а не под шапкой
     requestAnimationFrame(() => {
       const r = el.getBoundingClientRect();

@@ -123,12 +123,21 @@ window.App = window.App || {};
   // Надёжно и на iPhone: страницу «замораживаем» на месте (position: fixed со сдвигом),
   // иначе Safari прокручивает меню под открытой карточкой. При закрытии возвращаем ровно туда же.
   const locks = new Set();
-  let lockedY = 0;
-  const lockScroll = (id, on) => {
+  const closers = new Map();
+  let lockedY = 0, histPushed = false, popping = false;
+  const lockScroll = (id, on, closeFn) => {
     const was = locks.size > 0;
     on ? locks.add(id) : locks.delete(id);
+    if (on && closeFn) closers.set(id, closeFn);
+    if (!on) closers.delete(id);
     const now = locks.size > 0;
     if (now === was) return;
+    // «Назад» на телефоне (жест или кнопка) закрывает открытое окно, а не уводит из меню.
+    // Корзина — отдельный экран со своим адресом, ей это не нужно.
+    try {
+      if (now && !histPushed && id !== 'cart') { history.pushState({ tmOverlay: 1 }, ''); histPushed = true; }
+      else if (!now && histPushed && !popping) { histPushed = false; history.back(); }
+    } catch { /* без истории — просто не трогаем */ }
     const b = document.body, root = document.documentElement;
     if (now) {
       lockedY = window.scrollY || root.scrollTop || 0;
@@ -143,6 +152,15 @@ window.App = window.App || {};
       root.style.scrollBehavior = prev;
     }
   };
+
+  window.addEventListener('popstate', () => {
+    if (!histPushed) return;
+    histPushed = false; popping = true;
+    try {
+      [...closers.values()].forEach((fn) => { try { fn(); } catch {} });
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    } finally { popping = false; }
+  });
 
   /** Универсальные оверлеи (модалка акции, выбор варианта) */
   const overlay = {

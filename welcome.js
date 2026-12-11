@@ -139,12 +139,9 @@
       </div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('is-open'));
-    lockScroll('notice', true);
-
-    el.querySelector('[data-notice-agree]').onclick = () => {
-      el.remove();
-      lockScroll('notice', false);
-    };
+    const agree = () => { if (!el.isConnected) return; el.remove(); lockScroll('notice', false); };
+    lockScroll('notice', true, agree);
+    el.querySelector('[data-notice-agree]').onclick = agree;
   }
 
   /** Сейчас в рабочих часах заведения (по часам гостя — считаем, что гость в том же городе) */
@@ -342,8 +339,8 @@
     </div></div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('is-open'));
-    lockScroll('review', true);
-    const close = () => { el.remove(); lockScroll('review', false); };
+    const close = () => { if (!el.isConnected) return; el.remove(); lockScroll('review', false); };
+    lockScroll('review', true, close);
     let rating = 0;
     const stars = el.querySelectorAll('[data-star]');
     const paint = (n) => stars.forEach((s) => s.classList.toggle('is-on', Number(s.dataset.star) <= n));
@@ -389,8 +386,8 @@
       <button type="button" class="notice-overlay__btn" data-close>OK</button></div></div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('is-open'));
-    lockScroll('textpage', true);
-    const close = () => { el.remove(); lockScroll('textpage', false); };
+    const close = () => { if (!el.isConnected) return; el.remove(); lockScroll('textpage', false); };
+    lockScroll('textpage', true, close);
     el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) close(); });
   }
 

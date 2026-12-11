@@ -221,7 +221,7 @@
         <button type="button" class="waiter__done" data-w="done">${esc(I18n.t('waiterDone'))}</button>
       </div>`;
     requestAnimationFrame(() => waiterEl.classList.add('is-open'));
-    lockScroll('waiter', true);
+    lockScroll('waiter', true, hideWaiter);
   }
   function hideWaiter() { if (!waiterEl) return; waiterEl.classList.remove('is-open'); lockScroll('waiter', false); }
 
