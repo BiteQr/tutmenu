@@ -1170,3 +1170,12 @@ html[data-mode="dark"]:root img.lz.is-slow:not(.is-loaded) { background-image: v
 .item-detail-overlay .item-detail__media { flex: none; }
 .item-detail-overlay .promo-full__body { flex: 1 0 auto; display: flex; flex-direction: column; }
 .item-detail-overlay .item-detail__grow { flex: 1 1 auto; }
+/* Карточка не ездит вбок: длинное слово в заголовке (крупные шрифты дизайна) переносится,
+   а всё, что всё же шире окна, обрезается — горизонтальной прокрутки у карточки нет. */
+.item-detail-overlay .overlay__panel { overflow-x: hidden; overflow-x: clip; }
+.item-detail-overlay .overlay__content, .item-detail-overlay .promo-full__body { min-width: 0; max-width: 100%; }
+.item-detail-overlay .promo-full__title, .item-detail-overlay .promo-full__desc {
+  overflow-wrap: anywhere; word-break: normal; hyphens: auto; -webkit-hyphens: auto;
+}
+.item-detail-overlay .item-detail__media { overflow: hidden; }
+.item-detail-overlay .overlay__panel > *, .item-detail-overlay .promo-full__body > * { flex-shrink: 0; }
