@@ -29,6 +29,7 @@
   function route() {
     const r = parse();
     const next = ['menu', 'cart'].includes(r) ? r : '';
+    if (App.Welcome && App.Welcome.setView) App.Welcome.setView(r === 'catalog' ? 'catalog' : 'home');
     const wasWelcome = current === '' || current === null;
 
     overlay.closeAll();
@@ -41,6 +42,11 @@
 
     if (next !== '' && wasWelcome) {
       window.scrollTo(0, 0);
+      if (App.pendingSection) {
+        const sec = App.pendingSection;
+        App.pendingSection = null;
+        requestAnimationFrame(() => App.Menu.goToSection(sec));
+      }
       if (App.pendingCategory) {
         const cat = App.pendingCategory;
         App.pendingCategory = null;

@@ -316,6 +316,209 @@
       ${foot.length ? `<footer class="vit__foot">${foot.map((t) => `<span>${esc(t)}</span>`).join('')}</footer>` : ''}`;
   }
 
+  /* ---------- Вид «Приложение»: как сайт-приложение ресторана.
+     Стеклянная шапка (логотип, название, язык), фото-слайдер с адресом и часами, кнопки «О нас» и «Поиск»,
+     плитки разделов с фото, «А это вы пробовали?» с кнопкой «+», нижнее меню Главная · Каталог · Меню · Корзина.
+     Каталог (#/catalog) — поиск по блюдам и все разделы плитками с числом блюд. ---------- */
+  const AP = {
+    ru: { about: 'О нас', search: 'Поиск', tryIt: 'А это вы пробовали?', all: 'Все разделы', home: 'Главная', catalog: 'Каталог', menu: 'Меню', find: 'Найти в {n}', nothing: 'Ничего не нашли', links: 'Сайты и соцсети', contacts: 'Контакты', daily: 'Ежедневно', closed: 'Закрыто · с {t}', review: 'Оставить отзыв', dish: ['блюдо', 'блюда', 'блюд'] },
+    kk: { about: 'Біз туралы', search: 'Іздеу', tryIt: 'Мынаны татып көрдіңіз бе?', all: 'Барлық бөлім', home: 'Басты', catalog: 'Каталог', menu: 'Мәзір', find: '{n} ішінен іздеу', nothing: 'Ештеңе табылмады', links: 'Сайттар мен әлеуметтік желі', contacts: 'Байланыс', daily: 'Күн сайын', closed: 'Жабық · {t} бастап', review: 'Пікір қалдыру', dish: ['тағам', 'тағам', 'тағам'] },
+    en: { about: 'About', search: 'Search', tryIt: 'Have you tried these?', all: 'All sections', home: 'Home', catalog: 'Catalog', menu: 'Menu', find: 'Search {n}', nothing: 'Nothing found', links: 'Websites & socials', contacts: 'Contacts', daily: 'Daily', closed: 'Closed · from {t}', review: 'Leave a review', dish: ['dish', 'dishes', 'dishes'] }
+  };
+  const apT = () => AP[I18n.lang] || AP.ru;
+  const isApp = () => document.documentElement.dataset.welcome === 'app';
+  let apView = 'home', apTimer = 0;
+
+  /** Разделы для плиток: фото раздела, иначе фото первого блюда с картинкой; число блюд */
+  function apSections(data) {
+    const items = data.menuItems || [];
+    return (data.sections || []).map((sec) => {
+      const list = items.filter((i) => i.sectionId === sec.id);
+      const withImg = list.find((i) => i.image || i.thumb);
+      return { sec, count: list.length, img: sec.image || (withImg && (withImg.thumb || withImg.image)) || '' };
+    }).filter((x) => x.count);
+  }
+  const apTile = (x) => `<a class="ap__tile" href="#/menu" data-open-sec="${esc(x.sec.id)}">
+      <span class="ap__tile-t">${esc(I18n.f(x.sec, 'title'))}</span>
+      ${x.img ? `<img src="${esc(safeUrl(x.img))}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+      ${apView === 'catalog' ? `<b class="ap__tile-n">${x.count}</b>` : ''}</a>`;
+  const apCard = (it) => {
+    const img = it.thumb || it.image;
+    const price = it.variants && it.variants.length ? Math.min(...it.variants.map((v) => v.price || Infinity)) : it.price;
+    return `<div class="ap__card" data-ap-item="${esc(it.id)}">
+      <div class="ap__card-ph">${img ? `<img src="${esc(safeUrl(img))}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+        <button type="button" class="ap__plus" data-ap-add="${esc(it.id)}" aria-label="+"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <b>${esc(I18n.f(it, 'title'))}</b><span>${price ? App.utils.money(price) : ''}</span></div>`;
+  };
+  /** «А это вы пробовали?»: хиты заведения, иначе блюда с фото — по одному из разных разделов */
+  function apTry(data) {
+    const items = (data.menuItems || []).filter((i) => i.image || i.thumb);
+    const byId = new Map(items.map((i) => [String(i.id), i]));
+    const hits = ((data.settings.hits && data.settings.hits.ids) || []).map((id) => byId.get(String(id))).filter(Boolean);
+    if (hits.length >= 4) return hits.slice(0, 6);
+    const seen = new Set(), out = [...hits];
+    items.forEach((i) => { if (out.length < 6 && !seen.has(i.sectionId) && !out.includes(i)) { seen.add(i.sectionId); out.push(i); } });
+    items.forEach((i) => { if (out.length < 6 && !out.includes(i)) out.push(i); });
+    return out.slice(0, 6);
+  }
+
+  function renderApp(data) {
+    let box = $('.ap', root);
+    if (!isApp()) { if (box) box.remove(); renderTabbar(); return; }
+    if (!box) { box = document.createElement('div'); box.className = 'ap'; root.appendChild(box); }
+    const s = data.settings, T = apT(), L = I18n.lang;
+    const info = (s.design && s.design.info) || {};
+    const loc = (k) => info[k + '_' + L] || info[k + '_ru'] || info[k + '_kk'] || '';
+    const logo = s.logoHeader || s.logoWelcome || s.logo;
+    const secs = apSections(data);
+    // слайды: видео/фото заведения + картинки акций
+    const slides = [];
+    if (s.bgVideo) slides.push(`<div class="ap__slide"><video src="${esc(safeUrl(s.bgVideo))}" ${s.bgImage ? `poster="${esc(safeUrl(s.bgImage))}"` : ''} autoplay loop muted playsinline></video></div>`);
+    else if (s.bgImage) slides.push(`<div class="ap__slide"><img src="${esc(safeUrl(s.bgImage))}" alt=""></div>`);
+    (data.promos || []).filter((p) => p.image).slice(0, 5).forEach((p) => slides.push(`<div class="ap__slide"><img src="${esc(safeUrl(p.image))}" alt="" loading="lazy"></div>`));
+    const open = isOpenNow(s.hoursFrom, s.hoursTo);
+    const hours = s.hoursFrom && s.hoursTo ? (open ? `${s.hoursFrom}-${s.hoursTo}` : T.closed.replace('{t}', s.hoursFrom)) : '';
+    const addr = loc('address');
+    const tagline = I18n.f(s, 'tagline');
+    const langs = I18n.langs.length > 1 ? `<div class="ap__lang"><button type="button" class="ap__lang-btn" data-ap-lang>${esc(I18n.SHORT[L] || L.toUpperCase())}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="ap__lang-list" hidden>${I18n.langs.map((l) => `<button type="button" data-lang="${l}" class="${l === L ? 'is-active' : ''}">${esc(I18n.SHORT[l] || l.toUpperCase())}</button>`).join('')}</div></div>` : '';
+    const bar = `<header class="ap__bar"><a class="ap__brand" href="#/">${logo ? `<span class="ap__logo"><img src="${esc(safeUrl(logo))}" alt=""></span>` : ''}<span class="ap__name">${esc(s.name || '')}</span></a>${langs}</header>`;
+    const catalog = apView === 'catalog';
+    box.dataset.view = apView;
+    box.innerHTML = catalog ? `
+      ${bar.replace('ap__bar', 'ap__bar is-solid')}
+      <div class="ap__search"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="apSearch" placeholder="${esc(T.find.replace('{n}', s.name || ''))}" autocomplete="off" enterkeyhint="search"></div>
+      <section class="ap__sheet ap__sheet--flat"><div class="ap__tiles" id="apTiles">${secs.map(apTile).join('')}</div><div class="ap__grid" id="apFound" hidden></div></section>
+      <div class="ap__pad"></div>` : `
+      ${bar}
+      <section class="ap__hero">
+        <div class="ap__slides" id="apSlides">${slides.join('') || '<div class="ap__slide ap__slide--empty"></div>'}</div>
+        <div class="ap__hero-txt">
+          ${addr || hours ? `<div class="ap__chips">${addr ? `<span class="ap__chip ap__chip--accent">${esc(addr)}</span>` : ''}${hours ? `<span class="ap__chip${open ? '' : ' is-closed'}">${esc(hours)}</span>` : ''}</div>` : ''}
+          ${tagline ? `<p class="ap__tagline">${esc(tagline)}</p>` : `<p class="ap__tagline">${esc(s.name || '')}</p>`}
+          ${slides.length > 1 ? `<div class="ap__dots">${slides.map((_, i) => `<i class="${i ? '' : 'is-on'}"></i>`).join('')}</div>` : ''}
+        </div>
+      </section>
+      <section class="ap__sheet">
+        <div class="ap__pills">
+          <button type="button" class="ap__pill" data-ap-about><span class="ap__stack"><i class="is-pin">${ICON.pin}</i><i class="is-ig">${ICON.insta}</i><i class="is-clock">${ICON.clock}</i></span>${T.about}</button>
+          <a class="ap__pill" href="#/catalog" data-ap-search><span class="ap__stack"><i class="is-find"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg></i></span>${T.search}</a>
+        </div>
+        <div class="ap__tiles">${secs.slice(0, 9).map(apTile).join('')}</div>
+        ${secs.length > 9 ? `<a class="ap__more" href="#/catalog">${T.all} · ${secs.length}</a>` : ''}
+      </section>
+      ${(() => { const t = apTry(data); return t.length >= 2 ? `<section class="ap__sheet ap__try"><h2>${T.tryIt}</h2><div class="ap__grid">${t.map(apCard).join('')}</div></section>` : ''; })()}
+      <div class="ap__pad"></div>`;
+    if (!catalog) apSlider(box);
+    renderTabbar();
+  }
+
+  function apSlider(box) {
+    clearInterval(apTimer);
+    const track = $('#apSlides', box), dots = [...box.querySelectorAll('.ap__dots i')];
+    if (!track) return;
+    const v = track.querySelector('video'); if (v) { v.muted = true; v.play().catch(() => {}); }
+    if (dots.length < 2) return;
+    let i = 0, user = 0;
+    track.addEventListener('scroll', () => {
+      i = Math.round(track.scrollLeft / track.clientWidth);
+      dots.forEach((d, k) => d.classList.toggle('is-on', k === i));
+    }, { passive: true });
+    track.addEventListener('touchstart', () => { user = Date.now(); }, { passive: true });
+    apTimer = setInterval(() => {
+      if (!root.isConnected || root.hidden || !box.isConnected || Date.now() - user < 6000) return;
+      i = (i + 1) % dots.length;
+      track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' });
+    }, 4500);
+  }
+
+  /** «О нас»: адрес и описание, часы, ссылки, контакты — карточками в шторке */
+  function openAbout() {
+    const data = lastData; if (!data) return;
+    const s = data.settings, T = apT(), L = I18n.lang;
+    const info = (s.design && s.design.info) || {};
+    const loc = (k) => info[k + '_' + L] || info[k + '_ru'] || info[k + '_kk'] || '';
+    const sched = loc('schedule') || (s.hoursFrom && s.hoursTo ? `${T.daily} ${s.hoursFrom} - ${s.hoursTo}` : '');
+    const row = (href, icon, text, ext) => `<a class="ap-ab__row" href="${esc(href)}" ${ext ? 'target="_blank" rel="noopener"' : ''}><i>${icon}</i><span>${esc(text)}</span><b>↗</b></a>`;
+    const links = [];
+    data.buttons.forEach((b) => { if (b.type === 'link' && /^https?:/i.test(b.url || '')) links.push(row(safeUrl(b.url), /2gis|maps/i.test(b.url) ? ICON.pin : ICON.link, I18n.f(b, 'title') || b.url, true)); });
+    if (info.instagram) links.push(row(safeUrl(info.instagram), ICON.insta, 'Instagram', true));
+    if (info.tiktok) links.push(row(safeUrl(info.tiktok), ICON.tiktok, 'TikTok', true));
+    const phone = String(info.phone || '').replace(/[^\d+]/g, '');
+    const wa = String(s.whatsapp || '').replace(/\D/g, '');
+    const contacts = [wa && row('https://wa.me/' + wa, ICON.wa, '+' + wa, true), phone && row('tel:' + phone, ICON.tel, info.phone, false)].filter(Boolean);
+    const fb = data.buttons.some((b) => b.type === 'feedback');
+    const el = document.createElement('div');
+    el.className = 'notice-overlay ap-about';
+    el.innerHTML = `<div class="overlay__panel"><div class="ap-ab">
+      <div class="ap-ab__card"><h3>${esc(s.name || '')}</h3>${loc('address') ? `<p class="ap-ab__addr"><i>${ICON.pin}</i>${esc(loc('address'))}</p>` : ''}${I18n.f(s, 'tagline') ? `<p>${esc(I18n.f(s, 'tagline'))}</p>` : ''}</div>
+      ${sched ? `<div class="ap-ab__card ap-ab__line"><i>${ICON.clock}</i>${esc(sched)}</div>` : ''}
+      ${links.length ? `<div class="ap-ab__card"><h4>${T.links}</h4>${links.join('')}</div>` : ''}
+      ${contacts.length ? `<div class="ap-ab__card"><h4>${T.contacts}</h4>${contacts.join('')}</div>` : ''}
+      ${fb ? `<button type="button" class="ap-ab__review" data-review>${ICON.star}${T.review}</button>` : ''}
+    </div></div>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('is-open'));
+    const close = () => { if (!el.isConnected) return; el.remove(); lockScroll('apabout', false); };
+    lockScroll('apabout', true, close);
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-review]')) { close(); return; }   // сам отзыв откроет общий обработчик
+      if (e.target === el) close();
+    });
+  }
+
+  /** Поиск в каталоге: по названию и описанию, карточками с «+» */
+  function apSearch(q) {
+    const tiles = $('#apTiles', root), found = $('#apFound', root);
+    if (!tiles || !found) return;
+    const n = App.utils.norm(q || '');
+    tiles.hidden = !!n; found.hidden = !n;
+    if (!n) { found.innerHTML = ''; return; }
+    const hit = (lastData.menuItems || []).filter((i) => App.utils.norm(`${I18n.f(i, 'title')} ${I18n.f(i, 'description')}`).includes(n)).slice(0, 40);
+    found.innerHTML = hit.length ? hit.map(apCard).join('') : `<p class="ap__none">${apT().nothing}</p>`;
+  }
+
+  /** Нижнее меню: Главная · Каталог · Меню · Корзина (сумма) — на всех экранах вида «Приложение» */
+  function renderTabbar() {
+    let tb = document.getElementById('apTabbar');
+    if (!isApp()) { if (tb) tb.remove(); document.documentElement.classList.remove('has-tabbar'); return; }
+    const T = apT();
+    if (!tb) { tb = document.createElement('nav'); tb.id = 'apTabbar'; tb.className = 'ap-tab'; document.body.appendChild(tb); }
+    document.documentElement.classList.add('has-tabbar');
+    const ic = {
+      home: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 3.2 3.5 10v10.3c0 .4.3.7.7.7h5.3v-6h5v6h5.3c.4 0 .7-.3.7-.7V10z"/></svg>',
+      catalog: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="1.6"/><rect x="13" y="3" width="8" height="8" rx="1.6"/><rect x="3" y="13" width="8" height="8" rx="1.6"/><circle cx="16.6" cy="16.6" r="3.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M19 19l2.4 2.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+      menu: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M3 4.5C3 3.7 3.7 3 4.5 3H12v18H4.5C3.7 21 3 20.3 3 19.5z"/><path d="M13.5 3h6c.8 0 1.5.7 1.5 1.5v15c0 .8-.7 1.5-1.5 1.5h-6zm2 4v1.6h4V7zm0 3.4V12h4v-1.6z"/></svg>',
+      cart: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M2.5 9.5h19l-1.7 9.2A2 2 0 0 1 17.8 20.4H6.2a2 2 0 0 1-2-1.7zM7.4 8.5l3.4-5.2 1.6 1-2.8 4.2zm9.2 0L13.8 4.3l1.6-1 3.4 5.2z"/><path d="M8.5 13v4M12 13v4M15.5 13v4" stroke="var(--ap-tab-bg, #fff)" stroke-width="1.6" stroke-linecap="round"/></svg>'
+    };
+    const total = App.Cart ? App.Cart.total() : 0, count = App.Cart ? App.Cart.count() : 0;
+    tb.innerHTML = `
+      <a href="#/" data-tab="">${ic.home}<span>${T.home}</span></a>
+      <a href="#/catalog" data-tab="catalog">${ic.catalog}<span>${T.catalog}</span></a>
+      <a href="#/menu" data-tab="menu">${ic.menu}<span>${T.menu}</span></a>
+      <a href="#/cart" data-tab="cart" class="ap-tab__cart">${ic.cart}${count ? `<em>${count}</em>` : ''}<span>${App.utils.money(total)}</span></a>`;
+    apMarkTab();
+  }
+  function apMarkTab() {
+    const tb = document.getElementById('apTabbar'); if (!tb) return;
+    const r = (location.hash.replace(/^#\/?/, '').split(/[?/]/)[0] || '');
+    tb.querySelectorAll('[data-tab]').forEach((a) => a.classList.toggle('is-on', a.dataset.tab === r));
+  }
+  function setView(v) {
+    v = v === 'catalog' ? 'catalog' : 'home';
+    if (apView !== v) { apView = v; if (lastData && isApp()) { renderApp(lastData); root.scrollTop = 0; } }
+    if (v === 'catalog') setTimeout(() => { const i = $('#apSearch', root); if (i && /autofocus/.test(location.hash)) i.focus(); }, 60);
+    apMarkTab();
+  }
+  window.addEventListener('hashchange', apMarkTab);
+  if (App.Cart) App.Cart.subscribe(() => renderTabbar());
+  // шапка становится плотной, когда фото уехало вверх
+  root.addEventListener('scroll', () => {
+    const bar = $('.ap__bar', root), hero = $('.ap__hero', root);
+    if (bar && hero) bar.classList.toggle('is-solid', root.scrollTop > hero.offsetHeight - 90);
+  }, { passive: true });
+
   /* ---------- Отзыв гостя: звёзды + текст, уходит владельцу. Хорошую оценку предлагаем продублировать в 2ГИС ---------- */
   const RV = {
     ru: { title: 'Как вам у нас?', sub: 'Отзыв увидит только администрация — честно и без публикации', ph: 'Что понравилось или что улучшить?', name: 'Имя (необязательно)', phone: 'Телефон, если ждёте ответа', send: 'Отправить', thanks: 'Спасибо за отзыв!', thanksSub: 'Мы прочитаем каждое слово.', gis: 'Поделиться в 2ГИС', close: 'Закрыть', cta: 'Понравилось? Оставьте отзыв', ctaBtn: 'Оставить отзыв', err: 'Не отправилось, попробуйте ещё раз', pick: 'Поставьте оценку' },
@@ -402,6 +605,7 @@
     renderButtons(data.buttons);
     renderKami(data);
     renderVitrina(data);
+    renderApp(data);
     renderReviewCta();
   }
 
@@ -419,9 +623,20 @@
     }
     if (e.target.closest('[data-kami-info]')) { const i = $('#kamiInfo', root); if (i) i.scrollIntoView({ behavior: 'smooth' }); return; }
 
+    // «Приложение»: язык, «О нас», карточки блюд, разделы
+    if (e.target.closest('[data-ap-lang]')) { const l = $('.ap__lang-list', root); if (l) l.hidden = !l.hidden; return; }
+    if (e.target.closest('[data-ap-about]')) { openAbout(); return; }
+    const apAdd = e.target.closest('[data-ap-add]');
+    if (apAdd) { e.stopPropagation(); App.Menu.handleAdd(apAdd.dataset.apAdd, apAdd, 'welcome'); return; }
+    const apItem = e.target.closest('[data-ap-item]');
+    if (apItem) { App.Menu.openItem(apItem.dataset.apItem, apItem); return; }
+    const secLink = e.target.closest('[data-open-sec]');
+    if (secLink) { App.pendingSection = secLink.dataset.openSec; return; }
     const catLink = e.target.closest('[data-open-cat]');
     if (catLink) App.pendingCategory = catLink.dataset.openCat; // меню откроется на этой категории
   });
 
-  App.Welcome = { render, maybeShowNotice };
+  root.addEventListener('input', (e) => { if (e.target.id === 'apSearch') apSearch(e.target.value); });
+
+  App.Welcome = { render, maybeShowNotice, setView, renderTabbar };
 })(window.App);

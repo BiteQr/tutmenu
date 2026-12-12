@@ -417,6 +417,9 @@ form.is-dirty .savebar__hint{display:block;}
 .wm--sheet{left:5%;right:5%;bottom:4%;height:42%;background:#fff;border-radius:8px;}
 .wm--big{left:9%;right:20%;top:55%;height:18%;background:repeating-linear-gradient(#fff 0 40%,transparent 40% 60%);}
 .wm--color{inset:0;background:#4d1d15;}
+.wm--glass{left:5%;right:5%;top:4%;height:9%;background:rgba(255,255,255,.55);border-radius:6px;}
+.wm--tiles3{left:5%;right:5%;top:62%;height:20%;background:linear-gradient(90deg,#e8e2d2 0 31%,transparent 31% 34.5%,#e8e2d2 34.5% 65.5%,transparent 65.5% 69%,#e8e2d2 69%);border-radius:5px;}
+.wm--tabbar{left:0;right:0;bottom:0;height:9%;background:#f5f2e8;border-top:1px solid #ddd6c4;}
 .colorf{display:flex;align-items:center;gap:8px;}
 .colorf__well{position:relative;flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--c) ;overflow:hidden;cursor:pointer;background-image:linear-gradient(45deg,#ddd 25%,transparent 25%,transparent 75%,#ddd 75%),linear-gradient(45deg,#ddd 25%,transparent 25%,transparent 75%,#ddd 75%);background-size:10px 10px;background-position:0 0,5px 5px;}
 .colorf__well::after{content:'';position:absolute;inset:0;background:var(--c);}
@@ -1956,6 +1959,7 @@ const WELCOME_PICK = [
   ['', 'Классика', 'Фото или видео на весь экран, логотип по центру', '<i class="wm wm--photo"></i><i class="wm wm--logo-c"></i><i class="wm wm--btns"></i>'],
   ['vitrina', 'Витрина', 'Название поверх фото, кнопки-кружки, карточки 2 в ряд', '<i class="wm wm--photo-half"></i><i class="wm wm--title"></i><i class="wm wm--dots"></i><i class="wm wm--cards2"></i>'],
   ['kami', 'Как KamiQR', 'Фото сверху, категории плитками, ссылки, контакты', '<i class="wm wm--photo-top"></i><i class="wm wm--logo-sq"></i><i class="wm wm--tiles"></i>'],
+  ['app', 'Приложение', 'Фото-слайдер, плитки разделов, нижнее меню с корзиной', '<i class="wm wm--photo-half"></i><i class="wm wm--glass"></i><i class="wm wm--tiles3"></i><i class="wm wm--tabbar"></i>'],
   ['taplink', 'Таплинк', 'Логотип в круге, кнопки столбиком', '<i class="wm wm--circle"></i><i class="wm wm--list"></i>'],
   ['split', 'Сплит', 'Фото сверху, логотип на стыке', '<i class="wm wm--photo-top"></i><i class="wm wm--circle-mid"></i><i class="wm wm--list-low"></i>'],
   ['card', 'Карточка', 'Фото фоном, внизу карточка', '<i class="wm wm--photo"></i><i class="wm wm--sheet"></i>'],

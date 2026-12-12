@@ -1416,5 +1416,7 @@
     bump(els.fabCart);
   });
 
-  App.Menu = { render, handleAdd, goToCategory, goToItem, onScroll };
+  /** Открыть карточку блюда с другого экрана (главный экран «Приложение», каталог) */
+  function openItem(id, origin) { const it = Cart.getItem(id); if (it) openItemDetail(it, origin, 'welcome'); }
+  App.Menu = { render, handleAdd, goToCategory, goToSection, goToItem, onScroll, openItem };
 })(window.App);
