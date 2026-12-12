@@ -14,8 +14,16 @@
 <body>
 
   <!-- ============ LOADER ============ -->
-  <div id="loader" class="loader" role="status" aria-live="polite">
-    <div class="loader__spinner"></div>
+  <div id="loader" class="loader" role="status" aria-live="polite" aria-label="Загрузка меню">
+    <div class="loader__bar"><i></i></div>
+    <div class="loader__spinner skel" aria-hidden="true">
+      <div class="skel__top"><span class="sk sk--logo"></span><span class="sk sk--name"></span><span class="sk sk--btn"></span></div>
+      <span class="sk sk--hero"></span>
+      <div class="skel__chips"><span class="sk"></span><span class="sk"></span><span class="sk"></span><span class="sk"></span></div>
+      <div class="skel__card"><span class="sk sk--ph"></span><div><span class="sk sk--t"></span><span class="sk sk--d"></span><span class="sk sk--p"></span></div></div>
+      <div class="skel__card"><span class="sk sk--ph"></span><div><span class="sk sk--t"></span><span class="sk sk--d"></span><span class="sk sk--p"></span></div></div>
+      <div class="skel__card"><span class="sk sk--ph"></span><div><span class="sk sk--t"></span><span class="sk sk--d"></span><span class="sk sk--p"></span></div></div>
+    </div>
     <p class="loader__error" hidden></p>
   </div>
 

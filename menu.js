@@ -1235,7 +1235,10 @@
     const count = Cart.count();
     els.fabCart.classList.toggle('is-hidden', count === 0);
     $('.fab-cart__sum', els.fabCart).textContent = money(Cart.total());
-    $('.fab-cart__count', els.fabCart).textContent = count;
+    const cnt = $('.fab-cart__count', els.fabCart);
+    // счётчик «подпрыгивает» сразу при добавлении — гость видит, что блюдо в корзине, без ожидания
+    if (String(count) !== cnt.textContent && count > Number(cnt.textContent || 0)) { cnt.classList.remove('is-bump'); void cnt.offsetWidth; cnt.classList.add('is-bump'); }
+    cnt.textContent = count;
   }
 
   /* ---------------------------------------------------------

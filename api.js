@@ -76,6 +76,12 @@
   }
 
   async function fetchRemote() {
+    // первый запрос уже отправлен из <head> (сервер вставил скрипт) — берём его, не ждём ещё раз
+    const early = window.__tmMenu;
+    if (early && early.id === restaurantId && early.p) {
+      window.__tmMenu = null;
+      try { const json = await early.p; if (!json.error) return json; } catch { /* запросим ещё раз как обычно */ }
+    }
     const params = new URLSearchParams({ id: restaurantId, t: Date.now() });
     const res = await fetch(`/api/menu?${params}`);
     if (!res.ok) throw new Error('HTTP ' + res.status);

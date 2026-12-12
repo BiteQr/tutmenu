@@ -167,5 +167,12 @@
     return r;
   }
 
-  root.TMThemes = { STYLES, PALETTES, FONTS, THEMES, WELCOMES, resolve, apply, contrastOn, fontHref, ensureFonts, hasTheme };
+  /** Цвета экрана загрузки (скелетона) по палитре ресторана — сервер кладёт их в <head>, чтобы не было вспышки чужого цвета */
+  function loaderCss(design) {
+    if (!hasTheme(design)) return '';
+    const r = resolve(design), p = PALETTES[r.palette];
+    const sh = p.dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.65)';
+    return `:root{--l-bg:${p.bg};--l-sf:${p.surface};--l-tx:${p.text};--l-sh:${sh};--l-ac:${r.accent || p.accent}}`;
+  }
+  root.TMThemes = { STYLES, PALETTES, FONTS, THEMES, WELCOMES, resolve, apply, contrastOn, fontHref, ensureFonts, hasTheme, loaderCss };
 })(typeof window !== 'undefined' ? window : globalThis);

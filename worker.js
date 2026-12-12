@@ -1902,7 +1902,11 @@ async function serveIndexWithSeo(request, env, url) {
     const preset = ['modern', 'premium', 'friendly', 'bold'].includes(rest.theme) ? rest.theme : 'modern';
     const href = escHtml(globalThis.TMThemes.fontHref(design, preset));
     fontLink = `<link rel="preload" as="style" href="${href}"><link rel="stylesheet" href="${href}">`;
+    const lc = globalThis.TMThemes.loaderCss(design);
+    if (lc) fontLink += `<style>${lc.replace(/</g, '')}</style>`;
   } catch (e) { /* без шрифтов страница всё равно откроется — скрипты догрузят их сами */ }
+  // Меню запрашиваем сразу из <head>, параллельно со скачиванием скриптов (api.js подхватит этот запрос)
+  const early = `<script>window.__tmMenu=(function(){try{var d=(location.pathname.match(/^\\/demo\\/([a-z0-9-]{1,64})\\/?$/i)||[])[1],m=(document.querySelector('meta[name="tm-r"]')||{}).content||'',id=d?'demo:'+d.toLowerCase():(m||new URLSearchParams(location.search).get('r')||location.hostname).toLowerCase().replace(/^www\\./,'');return{id:id,p:fetch('/api/menu?id='+encodeURIComponent(id)+'&t='+Date.now()).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}}catch(e){return null}})();</script>`;
   const ver = assetVersion(env);
   const out = new HTMLRewriter()
     .on('html', { element(el) { el.setAttribute('lang', 'ru'); } })
@@ -1910,7 +1914,7 @@ async function serveIndexWithSeo(request, env, url) {
     .on('script[src]', { element(el) { const v = versioned(el.getAttribute('src'), ver); if (v) el.setAttribute('src', v); } })
     .on('link[rel="stylesheet"][href]', { element(el) { const v = versioned(el.getAttribute('href'), ver); if (v) el.setAttribute('href', v); } })
     .on('title', { element(el) { el.setInnerContent(title); } })
-    .on('head', { element(el) { el.append(head, { html: true }); } })
+    .on('head', { element(el) { el.append(head + early, { html: true }); } })
     .on('body', { element(el) { el.prepend(noscript, { html: true }); } })
     .transform(page);
   const res = new Response(out.body, out);
