@@ -26,7 +26,7 @@
     bordeaux: { name: 'Бордо',          bg: '#2b0f14', text: '#f4e7dc', muted: '#c2a59b', surface: '#3a1820', surface2: '#47212a', accent: '#e9c48a', onAccent: '#2b0f14', dark: true },
     olive:    { name: 'Олива',          bg: '#eeefe6', text: '#1f281c', muted: '#6c7564', surface: '#e2e5d6', surface2: '#d5d9c6', accent: '#3d5537', onAccent: '#f4f5ee', dark: false },
     navy:     { name: 'Ночь',           bg: '#0f1626', text: '#eee9df', muted: '#9aa1b0', surface: '#182136', surface2: '#212c44', accent: '#d8b779', onAccent: '#0f1626', dark: true },
-    sand:     { name: 'Песок',          bg: '#f5f2e8', text: '#1f1b14', muted: '#8f8775', surface: '#ece8db', surface2: '#e3ddcc', accent: '#1f1b14', onAccent: '#f5f2e8', dark: false },
+    sand:     { name: 'Песок',          bg: '#f5f2e8', text: '#1f1b14', muted: '#756d5c', surface: '#ece8db', surface2: '#e3ddcc', accent: '#1f1b14', onAccent: '#f5f2e8', dark: false },
     blanc:    { name: 'Белый',          bg: '#ffffff', text: '#111111', muted: '#8a8a86', surface: '#f3f2ef', surface2: '#e9e7e2', accent: '#111111', onAccent: '#ffffff', dark: false }
   };
 

@@ -696,7 +696,7 @@ html[data-design] .hits__title { font-weight: var(--display-weight); text-transf
 }
 .rec__price {
   margin-top: 16px; padding: 12px; border-radius: var(--pill);
-  background: #fff; text-align: center; font-size: 16px; white-space: nowrap;
+  background: var(--bg, #fff); color: var(--text, #1c1c1e); box-shadow: inset 0 0 0 1px var(--line, transparent); text-align: center; font-size: 16px; white-space: nowrap;
 }
 
 .cart__empty { padding: 60px 0; text-align: center; }
