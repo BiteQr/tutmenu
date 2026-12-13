@@ -33,6 +33,7 @@
       const code = location.hash.replace(/^#\/?o\//, '');
       history.replaceState(null, '', location.pathname + location.search + '#/menu');
       try { sessionStorage.setItem('menu_lang_asked_v1', '1'); } catch { /* приватный режим */ } // официанту не показываем выбор языка
+      App.skipNotice = true;
       r = 'menu';
       setTimeout(() => App.CartView.showGuestOrder(code), 0);
     }

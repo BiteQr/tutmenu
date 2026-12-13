@@ -120,7 +120,7 @@
    *  Вызывается из menu.js, когда экран меню становится видимым. Пустой текст — не показываем. */
   let noticeShownThisLoad = false;
   function maybeShowNotice() {
-    if (noticeShownThisLoad) return;
+    if (noticeShownThisLoad || App.skipNotice) return; // официант по QR гостя — уведомление для гостей ему не нужно
     if (document.querySelector('.notice-overlay')) return; // уже показан — не задваиваем
     if (!App.data || !App.data.settings) return;
 
