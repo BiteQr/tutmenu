@@ -14,10 +14,10 @@
 
   const parse = () => (location.hash.replace(/^#\/?/, '').split(/[?/]/)[0] || '');
 
-  App.go = (hash) => {
+  App.go = (hash) => App.utils.afterBack(() => {
     if (location.hash === hash || (hash === '#/' && !location.hash)) route();
     else location.hash = hash;
-  };
+  });
 
   /** «Назад» внутри приложения: history.back(), если пришли из fallback-экрана, иначе прямой переход */
   App.back = (fallback) => {
@@ -27,7 +27,15 @@
   };
 
   function route() {
-    const r = parse();
+    let r = parse();
+    // #/o/<код> — официант отсканировал QR из корзины гостя: показываем «Заказ гостя» поверх меню
+    if (r === 'o') {
+      const code = location.hash.replace(/^#\/?o\//, '');
+      history.replaceState(null, '', location.pathname + location.search + '#/menu');
+      try { sessionStorage.setItem('menu_lang_asked_v1', '1'); } catch { /* приватный режим */ } // официанту не показываем выбор языка
+      r = 'menu';
+      setTimeout(() => App.CartView.showGuestOrder(code), 0);
+    }
     const next = ['menu', 'cart'].includes(r) ? r : '';
     if (App.Welcome && App.Welcome.setView) App.Welcome.setView(r === 'catalog' ? 'catalog' : 'home');
     const wasWelcome = current === '' || current === null;

@@ -136,7 +136,7 @@ window.App = window.App || {};
     // Корзина — отдельный экран со своим адресом, ей это не нужно.
     try {
       if (now && !histPushed && id !== 'cart') { history.pushState({ tmOverlay: 1 }, ''); histPushed = true; }
-      else if (!now && histPushed && !popping) { histPushed = false; history.back(); }
+      else if (!now && histPushed && !popping) { histPushed = false; backPending = true; history.back(); setTimeout(flushBack, 500); }
     } catch { /* без истории — просто не трогаем */ }
     const b = document.body, root = document.documentElement;
     if (now) {
@@ -152,6 +152,13 @@ window.App = window.App || {};
       root.style.scrollBehavior = prev;
     }
   };
+
+  // Окно закрыли кнопкой — уходит history.back(). Переход на другой экран в этот момент
+  // откладываем до его завершения, иначе «назад» вернёт гостя туда, откуда он ушёл.
+  let backPending = false; const afterBackQ = [];
+  function flushBack() { backPending = false; afterBackQ.splice(0).forEach((fn) => { try { fn(); } catch {} }); }
+  const afterBack = (fn) => { if (backPending) afterBackQ.push(fn); else fn(); };
+  window.addEventListener('popstate', () => { if (backPending) setTimeout(flushBack, 0); });
 
   window.addEventListener('popstate', () => {
     if (!histPushed) return;
@@ -264,5 +271,5 @@ window.App = window.App || {};
     el.addEventListener('touchcancel', end);
   }
 
-  App.utils = { $, $$, esc, safeUrl, money, norm, debounce, store, img, toast, bump, lockScroll, overlay, haptic, swipeClose, PLACEHOLDER };
+  App.utils = { $, $$, esc, safeUrl, money, norm, debounce, store, img, toast, bump, lockScroll, afterBack, overlay, haptic, swipeClose, PLACEHOLDER };
 })(window.App);

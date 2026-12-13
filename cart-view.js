@@ -19,6 +19,41 @@
    *  Исключение — блюда, добавленные прямо из этого ряда: они остаются на месте со счётчиком «− 1 +»,
    *  чтобы гость видел, что добавил и сколько, а не терял карточку. */
   const pinned = new Set();
+
+  /* ---------- QR для официанта: корзина гостя → ссылка → телефон официанта ----------
+     Состав корзины кладём прямо в ссылку (#/o/11x2.31-1.46: id блюда, -вариация, xколичество) —
+     без сервера: официант сканирует камерой, открывается это же меню и сразу экран «Заказ гостя». */
+  function orderCode(lines) {
+    return lines.map((l) => {
+      const v = l.variant ? l.item.variants.indexOf(l.variant) : -1;
+      return encodeURIComponent(l.item.id) + (v >= 0 ? '-' + v : '') + (l.qty > 1 ? 'x' + l.qty : '');
+    }).join('.');
+  }
+  function orderUrl(lines) {
+    const r = new URLSearchParams(location.search).get('r');
+    return location.origin + location.pathname + (r ? '?r=' + encodeURIComponent(r) : '') + '#/o/' + orderCode(lines);
+  }
+  let qrLib = null;
+  function loadQr() {
+    if (window.qrcode) return Promise.resolve();
+    if (!qrLib) qrLib = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/qrcode.js'; sc.onload = ok; sc.onerror = () => { qrLib = null; no(); }; document.head.appendChild(sc); });
+    return qrLib;
+  }
+  function qrSvg(text) {
+    try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch { return ''; }
+  }
+  /** Нарисовать QR во все [data-order-qr] внутри el (библиотека грузится только когда нужна) */
+  function fillQr(el, lines) {
+    const boxes = el.querySelectorAll('[data-order-qr]');
+    if (!boxes.length) return;
+    const url = orderUrl(lines);
+    loadQr().then(() => { const svg = qrSvg(url); boxes.forEach((b) => { b.innerHTML = svg; b.closest('.oqr')?.classList.toggle('is-ready', !!svg); }); }).catch(() => {});
+  }
+  const qrBlock = (big) => `
+    <div class="oqr${big ? ' oqr--big' : ''}">
+      <div class="oqr__code" data-order-qr></div>
+      <div class="oqr__text"><b>${esc(I18n.t('qrTitle'))}</b><span>${esc(I18n.t('qrText'))}</span></div>
+    </div>`;
   function getRecommendations(lines) {
     const inCart = new Set(lines.map((l) => l.item.id));
     const ids = [];
@@ -109,9 +144,11 @@
         <div class="totals__row totals__row--muted"><span>${esc(I18n.t('serviceFee').replace('{p}', Cart.feePct()))}</span><span>${money(Cart.fee())}</span></div>` : ''}
         <div class="totals__row"><span>${esc(I18n.t('total'))}</span><strong>${money(Cart.grand())}</strong></div>
       </div>
+      ${qrBlock(false)}
       ${recs.length ? `
         <h3 class="recs__title">${esc(I18n.t('addToOrder'))}</h3>
         <div class="hscroll recs">${recs.map(recHTML).join('')}</div>` : ''}`;
+    fillQr(body, lines);
   }
 
   // Корзину закрываем свайпом вправо (откуда она выехала) или вниз, когда она прокручена к началу.
@@ -205,6 +242,7 @@
           <div class="waiter__hint">${esc(I18n.t('waiterHint'))}</div>
         </div>
         <h2 class="waiter__title">${esc(I18n.t('waiterTitle'))} <span>${esc(time)}</span></h2>
+        ${qrBlock(true)}
         <ol class="waiter__list">
           ${lines.map((l) => `<li>
             <b class="waiter__qty">${l.qty}×</b>
@@ -220,9 +258,78 @@
         <button type="button" class="waiter__edit" data-w="edit">${esc(I18n.t('waiterEdit'))}</button>
         <button type="button" class="waiter__done" data-w="done">${esc(I18n.t('waiterDone'))}</button>
       </div>`;
+    fillQr(waiterEl, lines);
     requestAnimationFrame(() => waiterEl.classList.add('is-open'));
     lockScroll('waiter', true, hideWaiter);
   }
+
+  /* ---------- Телефон официанта: открыли ссылку из QR гостя → «Заказ гостя» ---------- */
+  let guestEl = null, guestLines = [];
+  function parseCode(code) {
+    const out = [];
+    String(code || '').split('.').forEach((part) => {
+      const m = part.match(/^(.+?)(?:-(\d+))?(?:x(\d+))?$/);
+      if (!m) return;
+      const id = decodeURIComponent(m[1]), v = m[2] != null ? +m[2] : -1, qty = Math.min(99, Math.max(1, +m[3] || 1));
+      out.push({ id, v, qty });
+    });
+    return out;
+  }
+  function showGuestOrder(code) {
+    const raw = parseCode(code);
+    if (!raw.length) return;
+    let missing = 0;
+    guestLines = raw.map((r) => {
+      const item = Cart.getItem(r.id);
+      const variant = item && r.v >= 0 ? (item.variants || [])[r.v] : null;
+      if (!item || (r.v >= 0 && !variant)) { missing++; return null; }
+      const price = variant ? variant.price : item.price;
+      return { id: r.id, v: r.v, item, variant, qty: r.qty, price, sum: price * r.qty };
+    }).filter(Boolean);
+    App.track('guest_order_scanned', { count: guestLines.length });
+    if (!guestEl) {
+      guestEl = document.createElement('div');
+      guestEl.className = 'waiter waiter--guest';
+      guestEl.setAttribute('role', 'dialog');
+      guestEl.setAttribute('aria-modal', 'true');
+      document.body.appendChild(guestEl);
+      guestEl.addEventListener('click', (e) => {
+        const a = e.target.closest('[data-g]')?.dataset.g;
+        if (a === 'close') hideGuest();
+        if (a === 'take') {
+          Cart.clear();
+          guestLines.forEach((l) => Cart.add(l.id, l.v, l.qty));
+          hideGuest(); toast(I18n.t('guestAdded')); App.go('#/cart');
+        }
+      });
+    }
+    const total = guestLines.reduce((n, l) => n + l.sum, 0), count = guestLines.reduce((n, l) => n + l.qty, 0);
+    const fee = Math.round(total * Cart.feePct() / 100);
+    const time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    guestEl.innerHTML = `
+      <div class="waiter__panel">
+        <div class="waiter__head"><div class="waiter__hint">${esc(I18n.t('guestHint'))}</div></div>
+        <h2 class="waiter__title">${esc(I18n.t('guestTitle'))} <span>${esc(time)}</span></h2>
+        ${missing ? `<p class="waiter__warn">${esc(I18n.t('guestMissing').replace('{n}', missing))}</p>` : ''}
+        <ol class="waiter__list">
+          ${guestLines.map((l) => `<li>
+            <b class="waiter__qty">${l.qty}×</b>
+            <span class="waiter__name">${esc(I18n.f(l.item, 'title'))}${l.variant && l.variant.label ? `<small>${esc(l.variant.label)}</small>` : ''}</span>
+            <span class="waiter__sum">${money(l.sum)}</span>
+          </li>`).join('')}
+        </ol>
+        ${fee ? `<div class="waiter__fee"><span>${esc(I18n.t('serviceFee').replace('{p}', Cart.feePct()))}</span><span>${money(fee)}</span></div>` : ''}
+        <div class="waiter__total"><span>${esc(I18n.t('positions'))}: ${count}</span><strong>${money(total + fee)}</strong></div>
+        <p class="waiter__note">${esc(I18n.t('guestNote'))}</p>
+      </div>
+      <div class="waiter__foot">
+        <button type="button" class="waiter__edit" data-g="close">${esc(I18n.t('guestClose'))}</button>
+        <button type="button" class="waiter__done" data-g="take"${guestLines.length ? '' : ' disabled'}>${esc(I18n.t('guestTake'))}</button>
+      </div>`;
+    requestAnimationFrame(() => guestEl.classList.add('is-open'));
+    lockScroll('guest', true, hideGuest);
+  }
+  function hideGuest() { if (!guestEl) return; guestEl.classList.remove('is-open'); lockScroll('guest', false); }
   function hideWaiter() { if (!waiterEl) return; waiterEl.classList.remove('is-open'); lockScroll('waiter', false); }
 
   async function order() {
@@ -278,5 +385,5 @@
 
   Cart.subscribe(() => { if (root.classList.contains('is-open')) render(); });
 
-  App.CartView = { open, close, render };
+  App.CartView = { open, close, render, showGuestOrder };
 })(window.App);
