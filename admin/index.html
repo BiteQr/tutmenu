@@ -1896,13 +1896,19 @@ function openMenuItemModal(row) {
       const files = [...e.target.files].sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true })).slice(0, 36);
       if (!files.length) return;
       const submitBtn = document.querySelector('#entityForm button[type="submit"]'); submitBtn.disabled = true;
-      const out = [];
-      for (let i = 0; i < files.length; i++) {
-        spinList.innerHTML = `<span style="font-size:13px">Загружаю ${i + 1} из ${files.length}…</span>`;
-        try { const f = new FormData(); f.append('file', await compressImage(files[i], 1080)); out.push((await api(`/upload?restaurant=${state.slug}`, { method: 'POST', body: f, isForm: true })).url); }
-        catch (err) { toast('Не загрузилось: ' + err.message); }
-      }
-      spin = out; showSpin(); submitBtn.disabled = false; e.target.value = '';
+      // по 3 фото одновременно: пока одно сжимается, другое уже летит на сервер — в разы быстрее, чем по очереди
+      const out = new Array(files.length).fill(null); let next = 0, done = 0;
+      const one = async () => {
+        while (next < files.length) {
+          const i = next++;
+          try { const f = new FormData(); f.append('file', await compressImage(files[i], 1080)); out[i] = (await api(`/upload?restaurant=${state.slug}`, { method: 'POST', body: f, isForm: true })).url; }
+          catch (err) { toast('Не загрузилось: ' + err.message); }
+          done++; spinList.innerHTML = `<span style="font-size:13px">Загружено ${done} из ${files.length}…</span>`;
+        }
+      };
+      spinList.innerHTML = `<span style="font-size:13px">Загружаю ${files.length} фото…</span>`;
+      await Promise.all([one(), one(), one()]);
+      spin = out.filter(Boolean); showSpin(); submitBtn.disabled = false; e.target.value = '';
     };
 
     document.getElementById('cancelBtn').onclick = closeModal;
@@ -3649,11 +3655,17 @@ function attachUploader(rawKey, kind) {
     // Пока файл готовится — «Сохранить» недоступна, иначе запись сохранилась бы без фото/видео
     const submitBtn = wrap.closest('form')?.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
+    let prevUrl = null;
     try {
       let poster = null;
       // Фото с телефона весят 3–8 МБ — гость в меню ждал бы каждую карточку по несколько секунд.
       // Ужимаем прямо в браузере до разумного размера, ещё до отправки на сервер.
-      if (kind === 'image') file = await compressImage(file, rawKey === 'bg_image' ? 2000 : 1280);
+      if (kind === 'image') {
+        // превью из самого файла — сразу, не дожидаясь сжатия и загрузки
+        prevUrl = input.dataset.url || '';
+        try { const loc = URL.createObjectURL(file); setPreview(loc); setTimeout(() => URL.revokeObjectURL(loc), 60000); } catch { /* превью не главное */ }
+        file = await compressImage(file, rawKey === 'bg_image' ? 2000 : 1280);
+      }
       if (kind === 'video') {
         txt.textContent = 'Готовлю видео… не закрывай и не переключай вкладку';
         const r = await transcodeVideo(file, { onProgress: (x) => { txt.textContent = `Готовлю видео… ${Math.round(x * 100)}% — не переключай вкладку`; } });
@@ -3678,6 +3690,7 @@ function attachUploader(rawKey, kind) {
       }
       txt.textContent = 'Готово — перетащи новый файл, чтобы заменить';
     } catch (err) {
+      if (prevUrl !== null) setPreview(prevUrl); // вернуть прежнее фото — временное превью не должно сохраниться
       showError('Не загрузилось: ' + err.message);
       toast('Не загрузилось: ' + err.message);
       txt.textContent = 'Перетащи файл сюда или нажми, чтобы выбрать';

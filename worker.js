@@ -1600,7 +1600,7 @@ async function handleArGlb(request, env, ctx, idStr) {
 const MAX_BYTES_IMAGE = 20 * 1024 * 1024;
 const MAX_BYTES_VIDEO = 60 * 1024 * 1024;
 
-async function handleUpload(request, env) {
+async function handleUpload(request, env, ctx) {
   const url = new URL(request.url);
   const slug = normId(url.searchParams.get('restaurant'));
   if (!slug) return json({ error: 'no_restaurant' }, { status: 400 });
@@ -1622,7 +1622,12 @@ async function handleUpload(request, env) {
   const ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
   const key = `${slug}/${crypto.randomUUID()}.${ext}`;
   await env.BUCKET.put(key, file.stream(), { httpMetadata: { contentType: file.type, cacheControl: 'public, max-age=31536000, immutable' } });
-  if (isImage) { try { await makeThumb(env, key); } catch (err) { console.warn('thumb', key, String(err)); } }
+  // Лёгкую копию для карточек делаем в фоне — админка получает ответ сразу, не ждёт обработку фото.
+  // Если гость откроет меню раньше, копию сделает сервер по первому запросу (/files/_t/…).
+  if (isImage) {
+    const job = makeThumb(env, key).catch((err) => console.warn('thumb', key, String(err)));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job;
+  }
 
   // Ссылка без домена: фото открывается с того же адреса, что и меню (tipagraf.kz и т.п.),
   // без лишнего соединения с отдельным *.workers.dev — это заметно быстрее на телефоне.
@@ -2871,7 +2876,7 @@ const handler = {
       if (p.startsWith('/cabinet/api/')) return await handleCabinetApi(request, env, p);
       if ((p === '/cabinet/tg/start' || p === '/cabinet/tg/callback') && method === 'GET') return await handleTgLogin(request, env, p);
       if ((p === '/cabinet/tg/widget/login' || p === '/cabinet/tg/widget/link') && method === 'GET') return await handleTgWidget(request, env, p.split('/').pop());
-      if (p === '/admin/api/upload' && method === 'POST') return await handleUpload(request, env);
+      if (p === '/admin/api/upload' && method === 'POST') return await handleUpload(request, env, ctx);
       if (p === '/admin/api/import-menu' && method === 'POST') return await handleImportMenu(request, env);
       if (p === '/admin/api/ar-cutout' && method === 'POST') return await handleArCutout(request, env);
       if (p === '/admin/api/import-url' && method === 'POST') return await handleImportUrl(request, env);
