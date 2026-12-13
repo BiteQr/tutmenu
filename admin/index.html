@@ -3288,43 +3288,69 @@ function downloadQR(url, kind = 'menu') {
    так (формат, который браузер не открывает, вроде HEIC в Chrome), молча
    отдаём оригинал — загрузка не должна ломаться из-за сжатия.
    ========================================================= */
+const MAX_UPLOAD_IMAGE = 20 * 1024 * 1024; // как на сервере (worker.js MAX_BYTES_IMAGE)
 async function compressImage(file, maxSide = 1280) {
+  const name0 = file.name || 'photo';
+  // тип бывает пустым (Android, «Файлы») или нестандартным (image/jpg, image/x-png) — смотрим и на расширение
+  const looksImage = /^image\//i.test(file.type) || /\.(jpe?g|png|webp|heic|heif|avif|bmp|tiff?)$/i.test(name0);
+  if (!looksImage || /svg|gif/i.test(file.type) || /\.(svg|gif)$/i.test(name0)) return file; // SVG/GIF не трогаем
+  const isPng = /png/i.test(file.type) || /\.png$/i.test(name0);
+  const isHeic = /hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(name0);
+  let src = null, w0 = 0, h0 = 0, url = null;
   try {
-    if (!/^image\/(jpeg|png|webp|heic|heif|avif|bmp)$/i.test(file.type)) return file; // SVG/GIF не трогаем
-    const img = await new Promise((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = reject;
-      el.src = URL.createObjectURL(file);
-    });
-    const w0 = img.naturalWidth, h0 = img.naturalHeight;
-    URL.revokeObjectURL(img.src);
-    if (!w0 || !h0) return file;
+    // createImageBitmap открывает и тяжёлые фото 48 Мп (iPhone Pro) экономнее по памяти, чем <img>
+    try { if (window.createImageBitmap) { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); w0 = src.width; h0 = src.height; } } catch { src = null; }
+    if (!src) {
+      url = URL.createObjectURL(file);
+      src = await new Promise((resolve, reject) => { const el = new Image(); el.onload = () => resolve(el); el.onerror = reject; el.src = url; });
+      w0 = src.naturalWidth; h0 = src.naturalHeight;
+    }
+  } catch { src = null; }
+  if (!src || !w0 || !h0) {
+    if (url) URL.revokeObjectURL(url);
+    // браузер не смог открыть фото (чаще всего HEIC в Chrome/Android) — маленькое отправим как есть, большое объясним
+    if (file.size > MAX_UPLOAD_IMAGE || isHeic) throw new Error(isHeic
+      ? 'этот браузер не открывает фото HEIC с iPhone. Загрузите его из Safari на iPhone или сохраните как JPEG (Настройки → Камера → Форматы → «Наиболее совместимый»)'
+      : `фото ${Math.round(file.size / 1048576)} МБ, и этот браузер не смог его сжать. Сохраните его как JPEG или загрузите с компьютера`);
+    return file;
+  }
+  try {
     // Уже маленькое и лёгкое — не пережимаем ещё раз, чтобы не терять качество зря
     if (Math.max(w0, h0) <= maxSide && file.size < 300 * 1024) return file;
-
     const scale = Math.min(1, maxSide / Math.max(w0, h0));
-    const w = Math.round(w0 * scale), h = Math.round(h0 * scale);
+    const w = Math.max(1, Math.round(w0 * scale)), h = Math.max(1, Math.round(h0 * scale));
     const canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, w, h);
-
+    ctx.drawImage(src, 0, 0, w, h);
     const toBlob = (type, q) => new Promise((r) => canvas.toBlob(r, type, q));
     let blob = await toBlob('image/webp', 0.8);
     if (!blob || blob.type !== 'image/webp') {
-      // PNG может быть с прозрачностью (логотипы) — в JPEG она стала бы чёрным фоном
-      if (file.type === 'image/png') return file;
-      blob = await toBlob('image/jpeg', 0.82);
+      // PNG с прозрачностью (логотипы) в JPEG получил бы чёрный фон — такой оставляем PNG, но уже уменьшенным
+      blob = isPng && hasAlpha(canvas) ? await toBlob('image/png') : await toBlob('image/jpeg', 0.82);
     }
-    if (!blob || blob.size >= file.size) return file;
-    const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
-    const name = (file.name || 'photo').replace(/\.[^.]+$/, '') + '.' + ext;
-    return new File([blob], name, { type: blob.type });
-  } catch {
+    if (!blob) throw new Error('canvas');
+    if (blob.size >= file.size && file.size <= MAX_UPLOAD_IMAGE) return file;
+    const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg';
+    return new File([blob], name0.replace(/\.[^.]+$/, '') + '.' + ext, { type: blob.type });
+  } catch (err) {
+    if (file.size > MAX_UPLOAD_IMAGE) throw new Error(`фото ${Math.round(file.size / 1048576)} МБ, и этот браузер не смог его сжать. Сохраните его как JPEG или загрузите с компьютера`);
     return file;
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+    if (src && src.close) src.close();
   }
+}
+/** Есть ли в картинке прозрачные пиксели (проверяем уменьшенную копию — быстро) */
+function hasAlpha(canvas) {
+  try {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 64, 64);
+    const d = x.getImageData(0, 0, 64, 64).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
+    return false;
+  } catch { return true; }
 }
 
 /* =========================================================
