@@ -620,7 +620,7 @@ async function handleAiSearch(request, env, ctx) {
   }).join('\n');
 
   const cache = caches.default;
-  const AI_PROMPT_VERSION = 'v3'; // поменяли инструкции — старые ответы из кэша не берём
+  const AI_PROMPT_VERSION = 'v4'; // поменяли инструкции — старые ответы из кэша не берём
   const cacheKey = new Request(`https://ai-search.cache/${AI_PROMPT_VERSION}/${slug}/${lang}/${await sha256(menuText + '\n#' + q.toLowerCase())}`);
   const hit = await cache.match(cacheKey);
   if (hit) return new Response(hit.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'x-ai-cache': 'hit' } });
@@ -641,6 +641,15 @@ Rules:
 - If the request is not about food or drinks, return an empty "items" list and a polite "message" in ${AI_LANG_NAME[lang]}.
 Answer with JSON only: {"message": "...", "items": [{"id": 123, "reason": "..."}]}
 
+GROUP ORDERS. If the guest describes a group of people (e.g. "2 men, 1 woman and a child", "we are 4", "family of three", "for a company of 6", "нас трое", "компания из 2 мужчин 1 девушка и 1 ребенок"), build a complete order SET for the whole table instead of 3-5 picks:
+- Answer {"mode": "set", "people": "<short description of the group in ${AI_LANG_NAME[lang]}>", "message": "...", "items": [{"id": 123, "qty": 2, "for": "<who it is for>", "reason": "..."}]}
+- Give every adult a main dish (men: hearty portions; women: lighter or balanced options), a child: a kids' dish or something simple, mild and not spicy (no alcohol, no strong coffee for a child).
+- Add shared starters, salads or sides for the table (usually 1 per 2-3 people) and, if the menu has them, bread or a dessert to share.
+- Add soft drinks for everyone (tea, lemonade, juice, compote) only if the menu has them; never alcohol unless the guest asks.
+- "qty" is how many to order (1-10). Use the same "for" label for items of the same person group: e.g. "Мужчинам", "Девушке", "Ребёнку", "На всех" (written in ${AI_LANG_NAME[lang]}).
+- Keep the set realistic: 6 to 12 lines, enough food so nobody stays hungry, not double portions of everything.
+- Respect any budget the guest mentions (sum of price × qty).
+
 MENU (grouped by \"## section\"; each line: id|dish|price in tenge|description):
 ${menuText}`;
 
@@ -650,7 +659,7 @@ ${menuText}`;
       messages: [{ role: 'system', content: system }, { role: 'user', content: q }],
       chat_template_kwargs: { enable_thinking: false },
       response_format: { type: 'json_object' },
-      max_completion_tokens: 500,
+      max_completion_tokens: 900,
       temperature: 0.3,
     });
   } catch (err) {
@@ -662,11 +671,14 @@ ${menuText}`;
   try { parsed = typeof text === 'object' ? text : JSON.parse(String(text).match(/\{[\s\S]*\}/)?.[0] || ''); } catch { /* ниже — пустой ответ */ }
   const valid = new Set(rows.map((r) => String(r.id)));
   const seen = new Set();
+  const isSet = parsed?.mode === 'set';
   const items = (Array.isArray(parsed?.items) ? parsed.items : [])
-    .map((x) => ({ id: String(x?.id ?? ''), reason: String(x?.reason || '').slice(0, 160) }))
+    .map((x) => ({ id: String(x?.id ?? ''), reason: String(x?.reason || '').slice(0, 160),
+      ...(isSet ? { qty: Math.min(10, Math.max(1, Math.round(Number(x?.qty) || 1))), for: String(x?.for || '').slice(0, 40) } : {}) }))
     .filter((x) => valid.has(x.id) && !seen.has(x.id) && seen.add(x.id))
-    .slice(0, 5);
-  const result = JSON.stringify({ items, message: String(parsed?.message || '').slice(0, 200), usage: out?.usage || null });
+    .slice(0, isSet ? 14 : 5);
+  const result = JSON.stringify({ items, message: String(parsed?.message || '').slice(0, 200),
+    ...(isSet ? { mode: 'set', people: String(parsed?.people || '').slice(0, 120) } : {}), usage: out?.usage || null });
 
   if (items.length) {
     ctx.waitUntil(cache.put(cacheKey, new Response(result, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'max-age=86400' } })));

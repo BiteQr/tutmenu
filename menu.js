@@ -821,6 +821,7 @@
       box.innerHTML = `<div class="ai-pick__panel"><div class="ai-pick__head"><span class="ai-pick__icon">${SPARK}</span><span>${esc(msg)}</span></div></div>`;
       return;
     }
+    if (ai.data.mode === 'set') { box.innerHTML = aiSetHTML(ai.data); return; }
     // done
     const cards = ai.data.items.map(({ id, reason }) => {
       const it = Cart.getItem(id);
@@ -849,6 +850,59 @@
         ${cards}
         <p class="ai-pick__note">${esc(I18n.t('aiNote'))}</p>
       </div>`;
+  }
+
+  /* Подборка на компанию («2 мужчин, девушка и ребёнок»): блюда с количеством, сгруппированы «кому»,
+     итог и одна кнопка «Добавить всё в корзину» */
+  function aiSetLines(data) {
+    return (data.items || []).map((x) => {
+      const it = Cart.getItem(x.id);
+      if (!it) return null;
+      const price = it.variants.length ? it.variants[0].price : it.price;
+      return { ...x, it, price: price || 0, qty: x.qty || 1 };
+    }).filter(Boolean);
+  }
+  function aiSetHTML(data) {
+    const lines = aiSetLines(data);
+    const groups = [];
+    lines.forEach((l) => { const k = l.for || ''; let g = groups.find((x) => x.k === k); if (!g) groups.push(g = { k, lines: [] }); g.lines.push(l); });
+    const total = lines.reduce((n, l) => n + l.price * l.qty, 0), count = lines.reduce((n, l) => n + l.qty, 0);
+    const row = (l) => {
+      const title = I18n.f(l.it, 'title');
+      return `
+        <div class="ai-card ai-set__line" data-ai-open="${esc(l.it.id)}">
+          ${photoHTML(l.it.image, 'ai-card__img', title, false, l.it.thumb)}
+          <div class="ai-card__body">
+            <div class="ai-card__title"><span class="ai-set__qty">${l.qty}×</span> ${esc(title)}</div>
+            ${l.reason ? `<div class="ai-card__reason">${esc(l.reason)}</div>` : ''}
+            ${l.price ? `<div class="ai-card__price">${money(l.price * l.qty)}</div>` : ''}
+          </div>
+          <button type="button" class="add-btn ai-card__add" data-add="${esc(l.it.id)}" aria-label="+ ${esc(title)}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>`;
+    };
+    return `
+      <div class="ai-pick__panel ai-set">
+        <div class="ai-pick__head">
+          <span class="ai-pick__icon">${SPARK}</span>
+          <span><b>${esc(I18n.t('aiSetTitle'))}${data.people ? ` · ${esc(data.people)}` : ''}</b>${data.message ? `<small>${esc(data.message)}</small>` : ''}</span>
+        </div>
+        ${groups.map((g) => `${g.k ? `<div class="ai-set__for">${esc(g.k)}</div>` : ''}${g.lines.map(row).join('')}`).join('')}
+        <div class="ai-set__total"><span>${esc(I18n.t('aiSetTotal').replace('{n}', count))}</span><strong>≈ ${money(total)}</strong></div>
+        <button type="button" class="ai-set__all" data-action="ai-set-all">${esc(I18n.t('aiSetAll'))}</button>
+        <p class="ai-pick__note">${esc(I18n.t('aiNote'))}</p>
+      </div>`;
+  }
+  function addAiSet(btn) {
+    const lines = aiSetLines(ai.data || {});
+    if (!lines.length) return;
+    lines.forEach((l) => Cart.add(l.it.id, l.it.variants.length ? 0 : -1, l.qty));
+    const n = lines.reduce((a, l) => a + l.qty, 0);
+    bump(btn); flyToCart(btn);
+    toast(I18n.t('aiSetAdded').replace('{n}', n));
+    App.track('add_to_cart', { id: 'ai-set', title: 'Подборка на компанию: ' + (ai.data.people || ai.q), src: 'ai' });
+    btn.textContent = I18n.t('aiSetDone'); btn.classList.add('is-done');
   }
 
   async function runAiPick() {
@@ -1302,6 +1356,7 @@
     if (act === 'open-cart') { App.go('#/cart'); return; }
     if (act === 'clear-search') { els.search.value = ''; applySearch(); els.search.focus(); return; }
     if (act === 'ai-pick') { els.search.blur(); runAiPick(); return; }
+    if (act === 'ai-set-all') { addAiSet(t.closest('[data-action]')); return; }
     const aiEx = t.closest('[data-ai-example]');
     if (aiEx) { els.search.value = aiEx.dataset.aiExample; els.search.blur(); applySearch(); runAiPick(); return; }
 
