@@ -1,6 +1,7 @@
 /* =========================================================
    CART — состояние корзины (localStorage)
-   Строка корзины: key = "<itemId>::<variantIndex>", variantIndex = -1 если вариаций нет
+   Строка корзины: key = "<itemId>::<variantIndex>[::<выбор>]", variantIndex = -1 если вариаций нет.
+   Выбор (модификаторы) — строка «группа.вариант» через запятую: "0.1,1.0" = в группе 0 второй вариант, в группе 1 первый.
    ========================================================= */
 (function (App) {
   const C = window.APP_CONFIG;
@@ -10,7 +11,37 @@
   let index = new Map();          // id → блюдо
   const subs = [];
 
-  const keyOf = (id, v) => `${id}::${v}`;
+  const keyOf = (id, v, m) => (m ? `${id}::${v}::${m}` : `${id}::${v}`);
+  const tr = (o, k) => { const L = document.documentElement.lang; return (L === 'kk' && o[k + '_kk']) || (L === 'en' && o[k + '_en']) || o[k] || ''; };
+
+  /** Разобрать выбор "0.1,1.0" для блюда: что выбрано, доплата, все ли обязательные группы заполнены */
+  function modsInfo(item, m) {
+    const groups = (item && item.mods) || [];
+    const pairs = String(m || '').split(',').filter(Boolean).map((x) => x.split('.').map(Number));
+    const list = []; let delta = 0, ok = true;
+    for (const [g, o] of pairs) {
+      const opt = groups[g] && groups[g].o[o];
+      if (!opt) { ok = false; continue; }
+      list.push({ g, o, group: groups[g], opt, label: tr(opt, 'l'), p: opt.p || 0 }); delta += opt.p || 0;
+    }
+    groups.forEach((gr, gi) => {
+      const n = list.filter((x) => x.g === gi).length;
+      if ((gr.req && !n) || (!gr.multi && n > 1)) ok = false;
+    });
+    return { list, delta, ok };
+  }
+  /** Выбор «по умолчанию»: отмеченные заведением варианты; в обязательной группе без отметки — первый */
+  function defaultMods(item) {
+    const out = [];
+    ((item && item.mods) || []).forEach((gr, gi) => {
+      const def = gr.o.map((o, oi) => (o.d ? oi : -1)).filter((x) => x >= 0);
+      const pick = gr.multi ? def : def.slice(0, 1);
+      if (!pick.length && gr.req) pick.push(0);
+      pick.forEach((oi) => out.push(gi + '.' + oi));
+    });
+    return out.join(',');
+  }
+  const normM = (m) => String(m || '').split(',').filter(Boolean).sort().join(',');
 
   function commit() {
     store.set(C.CART_KEY, state);
@@ -25,19 +56,26 @@
         const line = state[k];
         const item = index.get(line.id);
         const badVariant = item && line.v >= 0 && !item.variants[line.v];
-        if (!item || badVariant || !(line.qty > 0)) delete state[k];
+        // меню поменялось: выбора, который гость сделал, больше нет — убираем строку, чтобы не заказать не то
+        const badMods = item && line.m && !modsInfo(item, line.m).ok;
+        if (!item || badVariant || badMods || !(line.qty > 0)) delete state[k];
       });
       commit();
     },
 
     getItem: (id) => index.get(id),
 
-    add(id, v = -1, qty = 1) {
-      if (!index.has(id)) return;
-      const k = keyOf(id, v);
-      state[k] = state[k] ? { ...state[k], qty: state[k].qty + qty } : { id, v, qty };
+    /** m — выбор модификаторов ("0.1,1.0"); не передали — берём выбор по умолчанию */
+    add(id, v = -1, qty = 1, m) {
+      const item = index.get(id);
+      if (!item) return;
+      if (m == null) m = defaultMods(item);
+      m = normM(m);
+      const k = keyOf(id, v, m);
+      state[k] = state[k] ? { ...state[k], qty: state[k].qty + qty } : (m ? { id, v, qty, m } : { id, v, qty });
       commit();
     },
+    modsInfo, defaultMods,
 
     inc(k) { if (state[k]) { state[k].qty += 1; commit(); } },
 
@@ -57,9 +95,13 @@
       return Object.entries(state).map(([key, l]) => {
         const item = index.get(l.id);
         if (!item) return null;
-        const variant = l.v >= 0 ? item.variants[l.v] : null;
-        const price = variant ? variant.price : item.price;
-        return { key, item, variant, qty: l.qty, price, sum: price * l.qty };
+        const real = l.v >= 0 ? item.variants[l.v] : null;
+        const mi = l.m ? modsInfo(item, l.m) : null;
+        const price = (real ? real.price : item.price) + (mi ? mi.delta : 0);
+        // variant — то, что показываем гостю и официанту: размер + выбранные варианты одной строкой
+        const label = [real && real.label, ...(mi ? mi.list.map((x) => x.label + (x.p ? ` +${x.p} ₸` : '')) : [])].filter(Boolean).join(', ');
+        const variant = real || label ? { label, price } : null;
+        return { key, item, variant, v: l.v, m: l.m || '', qty: l.qty, price, sum: price * l.qty };
       }).filter(Boolean);
     },
 

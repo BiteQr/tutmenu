@@ -8,7 +8,35 @@ import './themes.js';   // TMThemes (дизайны и шрифты) — та ж
  *  При ошибке блюдо просто остаётся без вариаций, а не валит весь запрос. */
 function safeVariants(raw) {
   if (!raw) return [];
-  try { return JSON.parse(raw); } catch { return []; }
+  try { const j = JSON.parse(raw); return Array.isArray(j) ? j : (Array.isArray(j && j.v) ? j.v : []); } catch { return []; }
+}
+/* ---------- МОДИФИКАТОРЫ («Лапша: соба / удон», «Соус», «Добавки +300 ₸») ----------
+   Хранятся в той же колонке menu_items.variants: раньше там был массив размеров,
+   теперь может быть объект { v: [размеры], m: [группы] } — без изменения схемы базы.
+   Группа: { t, t_kk, t_en, multi, req, o: [{ l, l_kk, l_en, p (доплата ₸), d (выбрано сразу) }] } */
+function safeMods(raw) {
+  if (!raw) return [];
+  try { const j = JSON.parse(raw); return Array.isArray(j && j.m) ? j.m : []; } catch { return []; }
+}
+function normMods(list) {
+  const str2 = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+  return (Array.isArray(list) ? list : []).slice(0, 10).map((g) => ({
+    t: str2(g && g.t, 80), t_kk: str2(g && g.t_kk, 80), t_en: str2(g && g.t_en, 80),
+    multi: !!(g && g.multi), req: !!(g && g.req),
+    o: (Array.isArray(g && g.o) ? g.o : []).slice(0, 30).map((o) => ({
+      l: str2(o && o.l, 80), l_kk: str2(o && o.l_kk, 80), l_en: str2(o && o.l_en, 80),
+      p: Math.max(-1e7, Math.min(1e7, Math.round(Number(o && o.p) || 0))), d: !!(o && o.d)
+    })).filter((o) => o.l)
+  })).filter((g) => g.o.length);
+}
+/** Значение колонки variants: просто массив, если групп нет (как раньше), иначе { v, m } */
+function packVariants(variants, mods) {
+  let v = variants;
+  if (typeof v === 'string') { try { v = v ? JSON.parse(v) : []; } catch { v = []; } }
+  if (!Array.isArray(v)) v = Array.isArray(v && v.v) ? v.v : [];
+  const m = normMods(mods);
+  if (m.length) return JSON.stringify({ v, m });
+  return v.length ? JSON.stringify(v) : '';
 }
 
 /** Простой ограничитель запросов с одного IP (счётчик в кэше ближайшего сервера Cloudflare).
@@ -351,6 +379,7 @@ async function handleMenu(request, env) {
       description_ru: r.description_ru, description_kk: r.description_kk, description_en: r.description_en,
       price: r.price || 0,
       variants: safeVariants(r.variants),
+      mods: safeMods(r.variants),
       arImage: lu(r.ar_image || ''), arMode: r.ar_mode || '', arSize: Number(r.ar_size) || 0,
       spin: safeVariants(r.spin).map(lu).filter(Boolean).slice(0, 36),
       recommendations: r.recommendations ? r.recommendations.split(',').map((s) => s.trim()).filter(Boolean) : [],
@@ -620,7 +649,7 @@ async function handleAiSearch(request, env, ctx) {
   }).join('\n');
 
   const cache = caches.default;
-  const AI_PROMPT_VERSION = 'v4'; // поменяли инструкции — старые ответы из кэша не берём
+  const AI_PROMPT_VERSION = 'v5'; // поменяли инструкции — старые ответы из кэша не берём
   const cacheKey = new Request(`https://ai-search.cache/${AI_PROMPT_VERSION}/${slug}/${lang}/${await sha256(menuText + '\n#' + q.toLowerCase())}`);
   const hit = await cache.match(cacheKey);
   if (hit) return new Response(hit.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'x-ai-cache': 'hit' } });
@@ -645,7 +674,9 @@ GROUP ORDERS. If the guest describes a group of people (e.g. "2 men, 1 woman and
 - Answer {"mode": "set", "people": "<short description of the group in ${AI_LANG_NAME[lang]}>", "message": "...", "items": [{"id": 123, "qty": 2, "for": "<who it is for>", "reason": "..."}]}
 - Give every adult a main dish (men: hearty portions; women: lighter or balanced options), a child: a kids' dish or something simple, mild and not spicy (no alcohol, no strong coffee for a child).
 - Add shared starters, salads or sides for the table (usually 1 per 2-3 people) and, if the menu has them, bread or a dessert to share.
-- Add soft drinks for everyone (tea, lemonade, juice, compote) only if the menu has them; never alcohol unless the guest asks.
+- Add soft drinks for everyone (tea, lemonade, juice, compote) only if the menu has them; never alcohol unless the guest asks. Portion drinks (a glass, a cup) get qty = number of people; a jug or teapot counts as one per 2-3 people.
+- Do not invent genders: if the guest only says "4 adults" or "we are 5", label mains "Каждому" (or the same in ${AI_LANG_NAME[lang]}), not men/women.
+- A salad alone is not a main dish: every adult needs a hot dish, pasta, pizza, burger, plov or similar.
 - "qty" is how many to order (1-10). Use the same "for" label for items of the same person group: e.g. "Мужчинам", "Девушке", "Ребёнку", "На всех" (written in ${AI_LANG_NAME[lang]}).
 - Keep the set realistic: 6 to 12 lines, enough food so nobody stays hungry, not double portions of everything.
 - Respect any budget the guest mentions (sum of price × qty).
@@ -939,6 +970,7 @@ async function handleAdminApi(request, env, segments) {
       items = items.map((r) => ({
         ...r,
         variants: safeVariants(r.variants),
+        mods: safeMods(r.variants),
         recommendations: r.recommendations ? r.recommendations.split(',').map((s) => s.trim()).filter(Boolean) : [],
         badgeIds: r.badge_ids ? r.badge_ids.split(',').map((s) => s.trim()).filter(Boolean) : []
       }));
@@ -947,6 +979,7 @@ async function handleAdminApi(request, env, segments) {
   }
   if (method === 'POST') {
     const body = normalizeFK(section, await request.json());
+    if (section === 'menu-items' && ('mods' in body || 'variants' in body)) body.variants = packVariants(body.variants, body.mods);
     const cols = def.cols.filter((c) => c in body);
     const placeholders = cols.map(() => '?').join(',');
     const res = await env.DB.prepare(
@@ -976,6 +1009,13 @@ async function handleAdminApi(request, env, segments) {
 
   if (method === 'PUT') {
     const body = normalizeFK(section, await request.json());
+    if (section === 'menu-items' && ('mods' in body || 'variants' in body)) {
+      // прислали только размеры (старые экраны админки) — группы выбора блюда не теряем
+      let mods = body.mods;
+      if (!('mods' in body)) { const cur = await env.DB.prepare('SELECT variants FROM menu_items WHERE id = ? AND restaurant_id = ?').bind(id, slug).first(); mods = safeMods(cur && cur.variants); }
+      if (!('variants' in body)) { const cur = await env.DB.prepare('SELECT variants FROM menu_items WHERE id = ? AND restaurant_id = ?').bind(id, slug).first(); body.variants = safeVariants(cur && cur.variants); }
+      body.variants = packVariants(body.variants, mods);
+    }
     const cols = def.cols.filter((c) => c in body);
     if (!cols.length) return json({ ok: true });
     const set = cols.map((c) => `${c} = ?`).join(', ');
@@ -1059,20 +1099,19 @@ function parseKamiQR(W) {
             ...pr.others.map((o) => ({ label: ru(o.label), price: money(o.price) }))].filter((v) => v.price);
         }
         const extra = [];
-        for (const m of pr.modSelects || []) {
-          if (m.isHidden) continue;
+        // Выбор у блюда (лапша, соус, добавки) — переносим настоящими группами выбора, как у них
+        const trx = (o) => ({ ru: ru(o), kk: stripTags(o && o.KZ), en: stripTags(o && o.EN) });
+        const mods = [];
+        const group = (m, multi, fallback) => {
           const opts = (m.options || []).filter((o) => o.status !== 'hidden');
-          const paid = opts.some((o) => Number(o.priceDelta));
-          if (paid && m.isRequired && !variants.length) {
-            variants = opts.map((o) => ({ label: ru(o.label), price: base + money(o.priceDelta) }));
-          } else if (opts.length) {
-            extra.push(`${cap(ru(m.header)) || 'На выбор'}: ${opts.map((o) => ru(o.label) + (Number(o.priceDelta) ? ` (+${money(o.priceDelta)} ₸)` : '')).join(', ')}`);
-          }
-        }
-        for (const m of pr.modExtras || []) {
-          const opts = (m.options || []).filter((o) => o.status !== 'hidden');
-          if (opts.length) extra.push(`${cap(ru(m.header)) || 'Добавки'}: ${opts.map((o) => ru(o.label) + (Number(o.priceDelta) ? ` (+${money(o.priceDelta)} ₸)` : '')).join(', ')}`);
-        }
+          if (!opts.length) return;
+          const h = trx(m.header);
+          const nc = (x) => cap(String(x || '').replace(/[\s:：-]+$/, '').trim()); // «на выбор:» → «На выбор»
+          mods.push({ t: nc(h.ru) || fallback, t_kk: nc(h.kk), t_en: nc(h.en), multi, req: !!m.isRequired,
+            o: opts.map((o) => { const l = trx(o.label); return { l: l.ru, l_kk: l.kk, l_en: l.en, p: money(o.priceDelta), d: o.status === 'default' }; }) });
+        };
+        for (const m of pr.modSelects || []) { if (!m.isHidden) group(m, false, 'На выбор'); }
+        for (const m of pr.modExtras || []) { if (!m.isHidden) group(m, true, 'Добавки'); }
         // Один «вариант» без выбора — это просто цена (у них бывают пустые «другие размеры» с ценой 0)
         if (variants.length === 1) { const only = variants[0]; variants = []; if (!base) base = only.price; }
         const sp = it.specs || {};
@@ -1081,7 +1120,7 @@ function parseKamiQR(W) {
         if (tail) desc.description_ru = [desc.description_ru, tail].filter(Boolean).join('\n');
         section.items.push({
           ...kamiTr(it.name, 'title'), ...desc,
-          price: variants.length ? 0 : base, variants,
+          price: variants.length ? 0 : base, variants, mods,
           image: it.mainImg ? `${assets}/menuItems/${it.mainImg}` : '',
           thumb: it.mainImg ? `${assets}/menuItemThumbnails/${String(it.mainImg).replace(/\.\w+$/, '')}_thumb.jpeg` : '',
           off: !!it.isOff, hidden: !!it.isHidden
@@ -1280,8 +1319,7 @@ async function handleImportApply(request, env) {
   // 3) блюда — в исходном порядке внутри раздела
   const items = [];
   secRows.forEach(({ s }, k) => (s.items || []).forEach((it, i) => {
-    const variants = Array.isArray(it.variants) && it.variants.length
-      ? JSON.stringify(it.variants.slice(0, 30).map((v) => ({ label: str(v.label, 80), price: Math.round(Number(v.price) || 0) }))) : '';
+    const variants = packVariants((Array.isArray(it.variants) ? it.variants : []).slice(0, 30).map((v) => ({ label: str(v.label, 80), price: Math.round(Number(v.price) || 0) })), it.mods);
     items.push(DB.prepare(
       `INSERT INTO menu_items (restaurant_id, section_id, sort, active, image, title_ru, title_kk, title_en, description_ru, description_kk, description_en, price, variants)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`

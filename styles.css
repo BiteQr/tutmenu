@@ -1239,3 +1239,26 @@ html[data-mode="dark"]:root img.lz.is-slow:not(.is-loaded) { background-image: v
   .topbar .lang__btn .lang__current, .topbar .lang__btn .lang__chev { display: none; }
   .topbar .lang__btn .flag { width: 24px; height: 24px; margin: 0; }
 }
+
+/* ---------- Выбор у блюда: лапша, соус, добавки (модификаторы) ---------- */
+.mods { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
+.mods__group { border: 0; padding: 0; margin: 0; min-width: 0; border-radius: 16px; transition: box-shadow .2s; }
+.mods__group legend { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; padding: 0 2px 6px; }
+.mods__group legend b { font-size: 17px; font-weight: 800; color: var(--text); }
+.mods__group legend small { font-size: 12px; font-weight: 600; color: var(--muted-2, #888); white-space: nowrap; }
+.mods__group legend small.is-req { color: var(--dark); }
+.mods__opt { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 2px; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mods__opt:last-child { border-bottom: 0; }
+.mods__opt input { position: absolute; opacity: 0; pointer-events: none; }
+.mods__box { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--muted-2, #aaa); position: relative; transition: border-color .15s, background .15s; }
+.mods__box.is-check { border-radius: 7px; }
+.mods__opt input:checked + .mods__box { border-color: var(--dark); background: var(--dark); }
+.mods__opt input:checked + .mods__box::after { content: ''; position: absolute; left: 50%; top: 45%; width: 6px; height: 11px; border: solid var(--on-dark, #fff); border-width: 0 2.5px 2.5px 0; transform: translate(-50%, -50%) rotate(45deg); }
+.mods__opt input:focus-visible + .mods__box { outline: 2px solid var(--dark); outline-offset: 2px; }
+.mods__name { flex: 1; font-size: 16px; color: var(--text); }
+.mods__price { flex: none; font-size: 15px; font-weight: 700; color: var(--text); }
+.mods__group.is-missing { animation: modsShake .45s; box-shadow: 0 0 0 2px #e5484d; padding: 6px 10px; }
+.mods__group.is-missing legend small { color: #e5484d; }
+@keyframes modsShake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.mods .item-detail__add { margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .mods__group.is-missing { animation: none; } }

@@ -25,8 +25,8 @@
      без сервера: официант сканирует камерой, открывается это же меню и сразу экран «Заказ гостя». */
   function orderCode(lines) {
     return lines.map((l) => {
-      const v = l.variant ? l.item.variants.indexOf(l.variant) : -1;
-      return encodeURIComponent(l.item.id) + (v >= 0 ? '-' + v : '') + (l.qty > 1 ? 'x' + l.qty : '');
+      // id-размер~выбор x количество: 11-1~0o2_1o0x2 (точка разделяет строки заказа, поэтому в выборе «o» и «_»)
+      return encodeURIComponent(l.item.id) + (l.v >= 0 ? '-' + l.v : '') + (l.m ? '~' + l.m.replace(/\./g, 'o').replace(/,/g, '_') : '') + (l.qty > 1 ? 'x' + l.qty : '');
     }).join('.');
   }
   function orderUrl(lines) {
@@ -268,10 +268,10 @@
   function parseCode(code) {
     const out = [];
     String(code || '').split('.').forEach((part) => {
-      const m = part.match(/^(.+?)(?:-(\d+))?(?:x(\d+))?$/);
+      const m = part.match(/^(.+?)(?:-(\d+))?(?:~([\do_]+))?(?:x(\d+))?$/);
       if (!m) return;
-      const id = decodeURIComponent(m[1]), v = m[2] != null ? +m[2] : -1, qty = Math.min(99, Math.max(1, +m[3] || 1));
-      out.push({ id, v, qty });
+      const id = decodeURIComponent(m[1]), v = m[2] != null ? +m[2] : -1, qty = Math.min(99, Math.max(1, +m[4] || 1));
+      out.push({ id, v, mods: (m[3] || '').replace(/o/g, '.').replace(/_/g, ','), qty });
     });
     return out;
   }
@@ -281,10 +281,12 @@
     let missing = 0;
     guestLines = raw.map((r) => {
       const item = Cart.getItem(r.id);
-      const variant = item && r.v >= 0 ? (item.variants || [])[r.v] : null;
-      if (!item || (r.v >= 0 && !variant)) { missing++; return null; }
-      const price = variant ? variant.price : item.price;
-      return { id: r.id, v: r.v, item, variant, qty: r.qty, price, sum: price * r.qty };
+      const real = item && r.v >= 0 ? (item.variants || [])[r.v] : null;
+      const mi = item && r.mods ? Cart.modsInfo(item, r.mods) : null;
+      if (!item || (r.v >= 0 && !real) || (mi && !mi.ok)) { missing++; return null; }
+      const price = (real ? real.price : item.price) + (mi ? mi.delta : 0);
+      const label = [real && real.label, ...(mi ? mi.list.map((x) => x.label + (x.p ? ` +${x.p} ₸` : '')) : [])].filter(Boolean).join(', ');
+      return { id: r.id, v: r.v, m: r.mods, item, variant: label ? { label } : null, qty: r.qty, price, sum: price * r.qty };
     }).filter(Boolean);
     App.track('guest_order_scanned', { count: guestLines.length });
     if (!guestEl) {
@@ -298,7 +300,7 @@
         if (a === 'close') hideGuest();
         if (a === 'take') {
           Cart.clear();
-          guestLines.forEach((l) => Cart.add(l.id, l.v, l.qty));
+          guestLines.forEach((l) => Cart.add(l.id, l.v, l.qty, l.m || ''));
           hideGuest(); toast(I18n.t('guestAdded')); App.go('#/cart');
         }
       });

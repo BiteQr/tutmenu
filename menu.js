@@ -947,6 +947,8 @@
     const item = Cart.getItem(id);
     if (!item) return;
     src = src || srcOf(sourceBtn) || 'cart';
+    // у блюда есть выбор (лапша, соус, добавки) — открываем карточку, где гость выбирает
+    if (item.mods && item.mods.length) { openItemDetail(item, sourceBtn && sourceBtn.closest('.item, .ai-card, .rec-card'), src); return; }
     if (item.variants.length > 1) { variantSrc = src; openVariantSheet(item); return; }
     Cart.add(id, item.variants.length === 1 ? 0 : -1);
     bump(sourceBtn);
@@ -1012,6 +1014,25 @@
         toast(I18n.t('added'));
         bump($(`.add-btn[data-add="${CSS.escape(pick.dataset.detailPick)}"]`, els.sections));
         App.track('add_to_cart', { id: pick.dataset.detailPick, src: 'dish' });
+        return;
+      }
+      const modsAdd = t.closest('[data-mods-add]');
+      if (modsAdd) {
+        const form = modsAdd.closest('.mods'), it = Cart.getItem(modsAdd.dataset.modsAdd);
+        if (!it || !form) return;
+        const st = modsState(form, it);
+        if (st.missing.length) {
+          // не выбрано обязательное — подсвечиваем группу и прокручиваем к ней
+          st.missing.forEach((fs) => { fs.classList.remove('is-missing'); void fs.offsetWidth; fs.classList.add('is-missing'); });
+          st.missing[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+          toast(I18n.t('modPick'));
+          return;
+        }
+        Cart.add(it.id, st.v, 1, st.m);
+        overlay.close(itemDetailModal);
+        toast(I18n.t('added'));
+        bump($(`.add-btn[data-add="${CSS.escape(it.id)}"]`, els.sections));
+        App.track('add_to_cart', { id: it.id, title: I18n.f(it, 'title'), src: 'dish' });
         return;
       }
       const addBtn = t.closest('[data-detail-add]');
@@ -1183,7 +1204,7 @@
         <h3 class="promo-full__title">${esc(title)}</h3>
         ${desc ? `<p class="promo-full__desc">${esc(desc)}</p>` : ''}
         <div class="item-detail__grow"></div>
-        ${hasVariants ? `
+        ${it.mods && it.mods.length ? modsFormHTML(it) : hasVariants ? `
           <div class="sheet__list" style="padding:0;margin-top:18px;">
             ${it.variants.map((v, i) => `
               <button type="button" class="sheet__opt" data-detail-pick="${esc(it.id)}" data-v="${i}">
@@ -1200,9 +1221,50 @@
       </div>`;
     const panel = $('.overlay__panel', modal);
     panel.scrollTop = 0;
+    const mf = $('.mods', modal);
+    if (mf) { updateModsPrice(mf); mf.addEventListener('change', () => updateModsPrice(mf)); }
     const wasOpen = !modal.hidden;
     overlay.open(modal);
     animateDetailOpen(modal, panel, origin, wasOpen);
+  }
+
+  /* ---------- Выбор у блюда: размер + группы (лапша, соус, добавки) и одна кнопка «Добавить» с итоговой ценой ---------- */
+  function modsFormHTML(it) {
+    // отмечаем только то, что заведение отметило «сразу»; обязательное без отметки гость выбирает сам
+    const def = new Set(); it.mods.forEach((g, gi) => g.o.forEach((o, oi) => { if (o.d && (g.multi || ![...def].some((x) => x.startsWith(gi + '.')))) def.add(gi + '.' + oi); }));
+    const sizes = it.variants.length > 1 ? `
+      <fieldset class="mods__group" data-size>
+        <legend><b>${esc(I18n.t('modSize'))}</b><small class="is-req">${esc(I18n.t('modReq'))}</small></legend>
+        ${it.variants.map((v, i) => `<label class="mods__opt"><input type="radio" name="msize" value="${i}"${i === 0 ? ' checked' : ''}>
+          <span class="mods__box"></span><span class="mods__name">${esc(v.label || I18n.t('byDefault'))}</span><span class="mods__price">${money(v.price)}</span></label>`).join('')}
+      </fieldset>` : '';
+    const groups = it.mods.map((g, gi) => `
+      <fieldset class="mods__group" data-g="${gi}" data-req="${g.req ? 1 : 0}" data-multi="${g.multi ? 1 : 0}">
+        <legend><b>${esc(I18n.f(g, 't'))}</b><small class="${g.req ? 'is-req' : ''}">${esc(I18n.t(g.req ? 'modReq' : g.multi ? 'modMany' : 'modOne'))}</small></legend>
+        ${g.o.map((o, oi) => `<label class="mods__opt"><input type="${g.multi ? 'checkbox' : 'radio'}" name="mg${gi}" value="${gi}.${oi}"${def.has(gi + '.' + oi) ? ' checked' : ''}>
+          <span class="mods__box${g.multi ? ' is-check' : ''}"></span><span class="mods__name">${esc(I18n.f(o, 'l'))}</span>${o.p ? `<span class="mods__price">${o.p > 0 ? '+' : ''}${money(o.p)}</span>` : ''}</label>`).join('')}
+      </fieldset>`).join('');
+    return `<form class="mods" data-mods="${esc(it.id)}" onsubmit="return false">${sizes}${groups}
+      <button type="button" class="item-detail__add" data-mods-add="${esc(it.id)}">
+        <span>${esc(I18n.t('addWithPrice'))}</span><span class="item-detail__add-price" data-mods-price></span>
+      </button></form>`;
+  }
+  function modsState(form, it) {
+    const size = form.querySelector('[data-size] input:checked');
+    const v = size ? +size.value : (it.variants.length === 1 ? 0 : -1);
+    const m = [...form.querySelectorAll('[data-g] input:checked')].map((x) => x.value).join(',');
+    const base = v >= 0 ? it.variants[v].price : it.price;
+    const info = Cart.modsInfo(it, m);
+    const missing = [...form.querySelectorAll('[data-g][data-req="1"]')].filter((fs) => !fs.querySelector('input:checked'));
+    return { v, m, price: base + info.delta, missing };
+  }
+  function updateModsPrice(form) {
+    const it = Cart.getItem(form.dataset.mods);
+    if (!it) return;
+    const st = modsState(form, it);
+    const el = form.querySelector('[data-mods-price]');
+    if (el) el.textContent = st.price ? money(st.price) : '';
+    form.querySelectorAll('.mods__group.is-missing').forEach((fs) => { if (fs.querySelector('input:checked')) fs.classList.remove('is-missing'); });
   }
 
   /** Открытие карточки: окно «вырастает» из фото блюда, на котором нажали, потом текст поднимается снизу */

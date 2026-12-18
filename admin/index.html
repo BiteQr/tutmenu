@@ -118,6 +118,21 @@ body.is-dragging,body.is-dragging *{cursor:grabbing !important;user-select:none 
 .price-mode button{flex:1;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);}
 .price-mode button.active{background:var(--dark);color:#fff;border-color:var(--dark);}
 
+/* ---------- группы выбора (модификаторы) ---------- */
+.mod-group{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--bg);}
+.mod-head{display:flex;gap:8px;align-items:center;}
+.mod-head input{flex:1;font-weight:600;}
+.mod-head button{flex:none;color:var(--danger);font-size:13px;}
+.mod-flags{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0;font-size:13px;}
+.mod-flags label{display:flex;align-items:center;gap:6px;font-weight:500;margin:0;}
+.mod-opt{display:flex;gap:6px;align-items:center;margin-bottom:6px;}
+.mod-opt [data-ol]{flex:1;min-width:0;}
+.mod-opt [data-op]{width:84px;flex:none;}
+.mod-def{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);flex:none;margin:0;font-weight:500;}
+.mod-opt [data-orm]{flex:none;color:var(--danger);font-size:13px;}
+.mod-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.mod-actions select{max-width:100%;font-size:13px;}
+
 /* ---------- recommendations picker ---------- */
 .rec-list{display:flex;flex-wrap:wrap;gap:8px;max-height:180px;overflow-y:auto;border:1px solid var(--line);border-radius:9px;padding:10px;}
 .rec-chip{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:var(--bg);font-size:13px;cursor:pointer;user-select:none;}
@@ -1662,8 +1677,9 @@ function openBulkSectionModal() {
 }
 
 function priceLabel(r) {
-  if (r.variants && r.variants.length) return r.variants.map((v) => `${v.label || ''} ${v.price}₸`).join(' · ');
-  return (r.price || 0) + '₸';
+  const mods = r.mods && r.mods.length ? ' · выбор: ' + r.mods.map((g) => g.t).join(', ') : '';
+  if (r.variants && r.variants.length) return r.variants.map((v) => `${v.label || ''} ${v.price}₸`).join(' · ') + mods;
+  return (r.price || 0) + '₸' + mods;
 }
 function badgeIcons(badgeIds) {
   if (!badgeIds || !badgeIds.length) return '';
@@ -1795,6 +1811,16 @@ function openMenuItemModal(row) {
         </div>
       </div>
 
+      <div class="field">
+        <label>Выбор у блюда (лапша, соус, прожарка, добавки)</label>
+        <p class="ar-help">Гость выбирает при заказе — как «соба / удон / фунчоза». Обязательную группу без выбора в корзину не добавить.</p>
+        <div id="modGroups"></div>
+        <div class="mod-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="addModGroup">+ Группа выбора</button>
+          <select id="copyMods"><option value="">Скопировать из другого блюда…</option></select>
+        </div>
+      </div>
+
       <div class="field ar-box" hidden>
         <label>AR «На столе» и 360°</label>
         <p class="ar-help">Гость нажимает «На столе» — и блюдо появляется на его столе через камеру в натуральную величину. Работает на iPhone и Android без приложений.</p>
@@ -1850,6 +1876,57 @@ function openMenuItemModal(row) {
     };
     (row && row.variants && row.variants.length ? row.variants : [{ label: '', price: '' }]).forEach((v) => addRow(v.label, v.price));
     document.getElementById('addVariant').onclick = () => addRow();
+
+    // ---------- группы выбора (модификаторы) ----------
+    const modBox = document.getElementById('modGroups');
+    const addOpt = (list, o = {}) => {
+      const d = document.createElement('div');
+      d.className = 'mod-opt';
+      d.innerHTML = `<input type="text" placeholder="Вариант, напр. Удон" value="${esc(o.l || '')}" data-ol>
+        <input type="number" placeholder="+ ₸" value="${o.p ? esc(o.p) : ''}" data-op title="Доплата, ₸ (0 — бесплатно)">
+        <label class="mod-def" title="Выбрано сразу"><input type="checkbox" data-od ${o.d ? 'checked' : ''}> сразу</label>
+        <button type="button" data-orm title="Убрать">✕</button>`;
+      d.dataset.kk = o.l_kk || ''; d.dataset.en = o.l_en || '';
+      d.querySelector('[data-orm]').onclick = () => d.remove();
+      list.appendChild(d);
+    };
+    const addGroup = (g = {}) => {
+      const box = document.createElement('div');
+      box.className = 'mod-group';
+      box.innerHTML = `<div class="mod-head"><input type="text" placeholder="Название группы, напр. Лапша" value="${esc(g.t || '')}" data-gt>
+          <button type="button" data-grm title="Удалить группу">Удалить</button></div>
+        <div class="mod-flags"><label><input type="checkbox" data-greq ${g.req ? 'checked' : ''}> Обязательно выбрать</label>
+          <label><input type="checkbox" data-gmulti ${g.multi ? 'checked' : ''}> Можно несколько (добавки)</label></div>
+        <div class="mod-opts"></div>
+        <button type="button" class="btn btn-outline btn-sm" data-gadd>+ Вариант</button>`;
+      box.dataset.kk = g.t_kk || ''; box.dataset.en = g.t_en || '';
+      const list = box.querySelector('.mod-opts');
+      (g.o && g.o.length ? g.o : [{}, {}]).forEach((o) => addOpt(list, o));
+      box.querySelector('[data-gadd]').onclick = () => addOpt(list);
+      box.querySelector('[data-grm]').onclick = () => box.remove();
+      modBox.appendChild(box);
+    };
+    (row && row.mods ? row.mods : []).forEach(addGroup);
+    document.getElementById('addModGroup').onclick = () => addGroup();
+    const copySel = document.getElementById('copyMods');
+    const withMods = state.menuItems.filter((x) => x.mods && x.mods.length && (!row || x.id !== row.id));
+    copySel.innerHTML += withMods.map((x) => `<option value="${x.id}">${esc(x.title_ru)} — ${x.mods.map((g) => esc(g.t)).join(', ')}</option>`).join('');
+    copySel.hidden = !withMods.length;
+    copySel.onchange = () => {
+      const src = state.menuItems.find((x) => String(x.id) === copySel.value);
+      // группы с таким же названием уже есть — не дублируем
+      const have = new Set([...modBox.querySelectorAll('[data-gt]')].map((x) => x.value.trim().toLowerCase()));
+      if (src) src.mods.filter((g) => !have.has(String(g.t).toLowerCase())).forEach((g) => addGroup(JSON.parse(JSON.stringify(g))));
+      copySel.value = '';
+    };
+    const readMods = () => [...modBox.querySelectorAll('.mod-group')].map((box) => ({
+      t: box.querySelector('[data-gt]').value.trim(), t_kk: box.dataset.kk, t_en: box.dataset.en,
+      req: box.querySelector('[data-greq]').checked, multi: box.querySelector('[data-gmulti]').checked,
+      o: [...box.querySelectorAll('.mod-opt')].map((d) => ({
+        l: d.querySelector('[data-ol]').value.trim(), l_kk: d.dataset.kk, l_en: d.dataset.en,
+        p: Number(d.querySelector('[data-op]').value) || 0, d: d.querySelector('[data-od]').checked
+      })).filter((o) => o.l)
+    })).filter((g) => g.o.length);
 
     const modeSingle = document.getElementById('modeSingle'), modeVariants = document.getElementById('modeVariants');
     modeSingle.onclick = () => { modeSingle.classList.add('active'); modeVariants.classList.remove('active'); document.getElementById('singlePrice').hidden = false; document.getElementById('variantsBox').hidden = true; };
@@ -1935,6 +2012,9 @@ function openMenuItemModal(row) {
       }
       payload.recommendations = [...selected].join(',');
       payload.badge_ids = [...selectedBadges].join(',');
+      payload.mods = readMods();
+      const noName = payload.mods.find((g) => !g.t);
+      if (noName) { toast('Укажите название группы выбора, например «Лапша»'); return; }
 
       try {
         if (row) await api(`/menu-items/${row.id}?restaurant=${state.slug}`, { method: 'PUT', body: payload });
