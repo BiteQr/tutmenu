@@ -118,6 +118,10 @@ body.is-dragging,body.is-dragging *{cursor:grabbing !important;user-select:none 
 .price-mode button{flex:1;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);}
 .price-mode button.active{background:var(--dark);color:#fff;border-color:var(--dark);}
 
+/* ---------- кнопка удаления ---------- */
+.btn-danger-o{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 40%,transparent);}
+.btn-danger-o:hover{background:var(--danger);color:#fff;}
+
 /* ---------- группы выбора (модификаторы) ---------- */
 .mod-group{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--bg);}
 .mod-head{display:flex;gap:8px;align-items:center;}
@@ -984,6 +988,7 @@ async function renderLeadsTab(c) {
           ${l.plan === 'trial' ? '<button class="btn btn-dark btn-sm" data-lead-activate>✓ Оплатил: включить навсегда</button>' : ''}
           ${l.plan === 'paid' && l.converted_to ? '<span class="lead-paid">✓ Подключено</span>' : `<button class="btn btn-outline btn-sm" data-lead-extend>Продлить на ${l.converted_to ? '7' : '3'} дн.</button>`}
           <input class="lead__note" data-lead-note placeholder="Заметка" value="${esc(l.note || '')}">
+          <button class="btn btn-outline btn-sm btn-danger-o" data-lead-del title="Удалить демо">Удалить</button>
         </div>
       </div>`;
     }).join('')}</div>`;
@@ -998,6 +1003,11 @@ async function renderLeadsTab(c) {
     if (ext) ext.onclick = () => api(`/leads/${slug}/extend`, { method: 'POST' }).then(() => { toast('Продлено'); renderLeadsTab(c); }).catch((er) => toast(er.message));
     const act = row.querySelector('[data-lead-activate]');
     if (act) act.onclick = () => { if (confirm('Клиент оплатил? Меню станет постоянным, плашка пробного периода исчезнет.')) api(`/leads/${slug}/activate`, { method: 'POST' }).then(() => { toast('Подключено'); renderLeadsTab(c); }).catch((er) => toast(er.message)); };
+    row.querySelector('[data-lead-del]').onclick = () => {
+      const name = row.querySelector('b')?.textContent || slug;
+      if (!confirm(`Удалить демо «${name}»? Заявка и загруженные в демо файлы удалятся без возможности восстановить.`)) return;
+      api(`/leads/${slug}`, { method: 'DELETE' }).then(() => { toast('Демо удалено'); renderLeadsTab(c); }).catch((er) => toast(er.message));
+    };
   });
 }
 
@@ -4441,6 +4451,7 @@ async function renderPlatformTab(c) {
         <button class="btn btn-dark btn-sm" data-open>Открыть</button>
         ${r.plan === 'trial' && r.lead_slug ? '<button class="btn btn-outline btn-sm" data-activate>✓ Оплатил</button><button class="btn btn-outline btn-sm" data-extend>+7 дней</button>' : ''}
         ${wa ? `<a class="btn btn-outline btn-sm" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+        <button class="btn btn-outline btn-sm btn-danger-o" data-del>Удалить</button>
       </div>
     </div>`;
   };
@@ -4478,6 +4489,18 @@ async function renderPlatformTab(c) {
       };
       const ext = row.querySelector('[data-extend]');
       if (ext) ext.onclick = () => api(`/leads/${r.lead_slug}/extend`, { method: 'POST' }).then(() => { toast('Пробный период продлён на 7 дней'); renderPlatformTab(c); }).catch((er) => toast(er.message));
+      row.querySelector('[data-del]').onclick = async () => {
+        // Удаление навсегда: меню, фото, статистика, доступы. Подтверждение — ввести адрес вручную.
+        const typed = prompt(`Удалить «${r.name}» навсегда?\n\nУдалятся меню, фото, акции, отзывы, статистика и доступы сотрудников. Восстановить будет нельзя.\n\nДля подтверждения введите адрес заведения: ${r.slug}`);
+        if (typed == null) return;
+        if (typed.trim() !== r.slug) { toast('Адрес введён неверно — ничего не удалено'); return; }
+        try {
+          const res = await api(`/platform/${r.slug}`, { method: 'DELETE', body: { confirm: r.slug } });
+          toast(`«${r.name}» удалено${res.files ? `, файлов: ${res.files}` : ''}`);
+          document.querySelector(`#restaurantSelect option[value="${CSS.escape(r.slug)}"]`)?.remove();
+          renderPlatformTab(c);
+        } catch (er) { toast(er.message); }
+      };
     });
   };
   c.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { platFilter = b.dataset.f; c.querySelectorAll('[data-f]').forEach((x) => x.classList.toggle('on', x === b)); draw(); });

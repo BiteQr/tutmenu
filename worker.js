@@ -2269,6 +2269,42 @@ async function handlePlatformPaidUntil(request, env, slug) {
   return json({ ok: true, paid_until: iso });
 }
 
+/** Удалить все файлы в R2 с этим началом ключа (страницами по 1000) */
+async function deleteR2Prefix(env, prefix) {
+  let cursor, n = 0;
+  do {
+    const list = await env.BUCKET.list({ prefix, cursor, limit: 1000 });
+    const keys = list.objects.map((o) => o.key);
+    if (keys.length) { await env.BUCKET.delete(keys); n += keys.length; }
+    cursor = list.truncated ? list.cursor : undefined;
+  } while (cursor);
+  return n;
+}
+
+/** DELETE /admin/api/platform/<slug> { confirm: '<slug>' } — удалить заведение целиком: меню, фото, статистику, доступы.
+ *  Только владелец платформы; подтверждение — адрес заведения, введённый вручную (случайно не нажмёшь). */
+async function handlePlatformDelete(request, env, slug) {
+  const own = await ownerOnly(env, request);
+  if (!own.ok) return json({ error: own.error }, { status: own.status });
+  const b = await request.json().catch(() => ({}));
+  if (String(b.confirm || '') !== slug) return json({ error: 'confirm', message: 'Для удаления введите адрес заведения' }, { status: 400 });
+  const r = await env.DB.prepare('SELECT slug FROM restaurants WHERE slug = ?1').bind(slug).first();
+  if (!r) return json({ error: 'not_found', message: 'Заведение не найдено' }, { status: 404 });
+  const by = (t, col = 'restaurant_id') => env.DB.prepare(`DELETE FROM ${t} WHERE ${col} = ?1`).bind(slug);
+  const stmts = ['menu_items', 'sections', 'categories', 'promos', 'buttons', 'badges', 'site_stories', 'orders', 'events'].map((t) => by(t));
+  // доступы сотрудников этого заведения; владельца платформы не трогаем, даже если он привязан к нему
+  stmts.push(env.DB.prepare("DELETE FROM admin_users WHERE restaurant_id = ?1 AND role <> 'owner'").bind(slug));
+  stmts.push(...['cabinet_users', 'cabinet_members', 'cabinet_sessions', 'cabinet_invites'].map((t) => by(t, 'slug')));
+  try { await env.DB.prepare('SELECT 1 FROM reviews LIMIT 1').first(); stmts.push(by('reviews')); } catch { /* отзывов ещё нет */ }
+  // заявка-демо остаётся в «Лидах» как история, но больше не ведёт на удалённое меню
+  stmts.push(env.DB.prepare("UPDATE demos SET converted_to = '' WHERE converted_to = ?1").bind(slug));
+  stmts.push(env.DB.prepare('DELETE FROM restaurants WHERE slug = ?1').bind(slug));
+  await env.DB.batch(stmts);
+  let files = 0;
+  try { files = await deleteR2Prefix(env, slug + '/') + await deleteR2Prefix(env, `_t/640/${slug}/`); } catch (e) { console.warn('r2 delete', slug, String(e)); }
+  return json({ ok: true, files });
+}
+
 async function handleLeadsApi(request, env, slug, action) {
   const auth = await ownerOnly(env, request);
   if (!auth.ok) return json({ error: auth.error }, { status: auth.status });
@@ -2286,6 +2322,19 @@ async function handleLeadsApi(request, env, slug, action) {
     const note = typeof b.note === 'string' ? b.note.slice(0, 1000) : null;
     await env.DB.prepare('UPDATE demos SET status = COALESCE(?2, status), note = COALESCE(?3, note) WHERE slug = ?1').bind(slug, status, note).run();
     return json({ ok: true });
+  }
+  if (slug && method === 'DELETE' && !action) {
+    // Удалить демо: запись и его файлы. Если из демо уже сделано заведение — его удаляют отдельно, в «Платформе».
+    const d = await env.DB.prepare('SELECT slug, converted_to FROM demos WHERE slug = ?1').bind(slug).first();
+    if (!d) return json({ error: 'not_found', message: 'Демо не найдено' }, { status: 404 });
+    if (d.converted_to) {
+      const live = await env.DB.prepare('SELECT slug FROM restaurants WHERE slug = ?1').bind(d.converted_to).first();
+      if (live) return json({ error: 'has_restaurant', message: `Из этого демо уже сделано заведение «${d.converted_to}». Сначала удалите его во вкладке «Платформа».` }, { status: 409 });
+    }
+    let files = 0;
+    try { files = await deleteR2Prefix(env, `demos/${slug}/`); } catch (e) { console.warn('r2 delete demo', slug, String(e)); }
+    await env.DB.prepare('DELETE FROM demos WHERE slug = ?1').bind(slug).run();
+    return json({ ok: true, files });
   }
   if (slug && method === 'POST' && action === 'extend') {
     // «Восстановим за минуту»: демо снова живёт 3 дня, пробное заведение — ещё 7 дней
@@ -2946,6 +2995,7 @@ const handler = {
       }
       if (p === '/admin/api/platform' && method === 'GET') return await handlePlatformApi(request, env);
       { const m = p.match(/^\/admin\/api\/platform\/([a-z0-9-]{1,64})\/paid-until$/); if (m && method === 'POST') return await handlePlatformPaidUntil(request, env, m[1]); }
+      { const m = p.match(/^\/admin\/api\/platform\/([a-z0-9.-]{1,64})$/); if (m && method === 'DELETE') return await handlePlatformDelete(request, env, m[1]); }
       if (p.startsWith('/admin/api/leads')) {
         const [, , , , slug, action] = p.split('/');
         return await handleLeadsApi(request, env, (slug || '').replace(/[^a-z0-9-]/g, ''), action);
