@@ -649,7 +649,7 @@ async function handleAiSearch(request, env, ctx) {
   }).join('\n');
 
   const cache = caches.default;
-  const AI_PROMPT_VERSION = 'v5'; // поменяли инструкции — старые ответы из кэша не берём
+  const AI_PROMPT_VERSION = 'v6'; // поменяли инструкции — старые ответы из кэша не берём
   const cacheKey = new Request(`https://ai-search.cache/${AI_PROMPT_VERSION}/${slug}/${lang}/${await sha256(menuText + '\n#' + q.toLowerCase())}`);
   const hit = await cache.match(cacheKey);
   if (hit) return new Response(hit.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'x-ai-cache': 'hit' } });
@@ -708,6 +708,11 @@ ${menuText}`;
       ...(isSet ? { qty: Math.min(10, Math.max(1, Math.round(Number(x?.qty) || 1))), for: String(x?.for || '').slice(0, 40) } : {}) }))
     .filter((x) => valid.has(x.id) && !seen.has(x.id) && seen.add(x.id))
     .slice(0, isSet ? 14 : 5);
+  // ИИ иногда сам делит «4 взрослых» на мужчин и женщин — если гость пол не называл, подпись «Каждому»
+  if (isSet && !/муж|жен|девуш|парн|мальч|ер адам|әйел|қыз|\bmen\b|\bman\b|wom[ae]n|girl|boy|guy/i.test(q)) {
+    const each = { ru: 'Каждому', kk: 'Әрқайсысына', en: 'Everyone' }[lang] || 'Каждому';
+    items.forEach((x) => { if (/муж|жен|девуш|ер|әйел|қыз|\bmen\b|wom[ae]n|girl|guy/i.test(x.for)) x.for = each; });
+  }
   const result = JSON.stringify({ items, message: String(parsed?.message || '').slice(0, 200),
     ...(isSet ? { mode: 'set', people: String(parsed?.people || '').slice(0, 120) } : {}), usage: out?.usage || null });
 
